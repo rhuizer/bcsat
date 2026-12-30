@@ -212,6 +212,10 @@ int main(const int argc, const char **argv)
         return 1;
       }
       const int bound = nof_parameters == 1 ? read_int(infile) : 0;
+      if(bound < 0) {
+        fprintf(stderr, "Error at line %u: negative bound\n", line_num);
+        return 1;
+      }
 
       IOs.clear();
       int IO = read_int(infile);
@@ -228,6 +232,17 @@ int main(const int argc, const char **argv)
          (type == 12 and IOs.size() != 4)) {
         fprintf(stderr, "Error at line %u: invalid gate arity\n", line_num);
         return 1;
+      }
+
+      /* BC1.0 requires nonempty operand lists. ATLEAST also handles
+       * impossible bounds in its own case below. */
+      if(IOs.size() == 1 and type >= 4 and type != 13) {
+        const bool value = type == 4 or type == 7 or type == 9 or
+                           type == 11 or type == 14 or
+                           (type == 15 and bound == 0);
+        fprintf(outfile, "g%d := %s%c;\n", abs(IOs[0]),
+                IOs[0] > 0 ? "" : "~", value ? 'T' : 'F');
+        continue;
       }
 
       switch(type)
@@ -255,12 +270,6 @@ int main(const int argc, const char **argv)
 	case 4:
 	  {
 	    /* AND */
-	    if(IOs.size() == 1)
-	      {
-		fprintf(outfile, "g%d := %sT;\n", abs(IOs[0]),
-			(IOs[0]>0)?"":"~");
-		break;
-	      }
 	    fprintf(outfile, "g%d := %sAND(", abs(IOs[0]), (IOs[0]>0)?"":"~");
 	    const char *sep = "";
 	    for(unsigned int i = 1; i < IOs.size(); i++)
@@ -375,10 +384,6 @@ int main(const int argc, const char **argv)
 	  {
 	    /* ATLEAST */
 	    const size_t arity = IOs.size() - 1;
-	    if(bound < 0) {
-	      fprintf(stderr, "Error at line %u: negative bound\n", line_num);
-	      return 1;
-	    }
 	    if(arity == 0 or static_cast<size_t>(bound) > arity) {
 	      const bool value = (bound == 0) == (IOs[0] > 0);
 	      fprintf(outfile, "g%d := %s;\n", abs(IOs[0]), value?"T":"F");
