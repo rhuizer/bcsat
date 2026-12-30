@@ -207,6 +207,18 @@ void add_gate_definition(char *name, Gate *rightsf)
   return;
 }
 
+/* BC1.0 ASSIGN tokens are lookup keys, not names owned by the circuit. */
+void bcp_clear_assignment_names()
+{
+  for(char* name : bcp_true_gate_names)
+    free(name);
+  bcp_true_gate_names.clear();
+
+  for(char* name : bcp_false_gate_names)
+    free(name);
+  bcp_false_gate_names.clear();
+}
+
 static void start_err(int lineno)
 {
   fprintf(stderr,"\n");
@@ -216,6 +228,7 @@ static void start_err(int lineno)
 
 static void finish_err()
 {
+  bcp_clear_assignment_names();
   fprintf(stderr, "\n");
   exit(1);
 }

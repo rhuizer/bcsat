@@ -98,6 +98,7 @@ BC::parse_circuit(const char* const filename)
 BC*
 BC::parse_circuit(FILE* const fp)
 {
+  extern void bcp_clear_assignment_names();
   BC *circuit = new BC();
 
   /* Read the header line in order to get the file format version */
@@ -121,9 +122,6 @@ BC::parse_circuit(FILE* const fp)
     
     verbose_print("Using file format version 1.0\n");
 
-    bcp_true_gate_names.clear();
-    bcp_false_gate_names.clear();
-    
     bcp_circuit = circuit;
     
     /*
@@ -131,11 +129,8 @@ BC::parse_circuit(FILE* const fp)
      */
     bcp_restart(fp);
     bcp_lineno++;
-    if(bcp_parse()) {
-      bcp_true_gate_names.clear();
-      bcp_false_gate_names.clear();
+    if(bcp_parse())
       goto error_exit;
-    }
     
     /*
      * Convert all undef gates into variable gates
@@ -176,6 +171,7 @@ BC::parse_circuit(FILE* const fp)
 	/*circuit->force_false(handle->get_gate());*/
 	circuit->assigned_to_false.push_back(handle->get_gate());
       }
+    bcp_clear_assignment_names();
   }
   else if(strcmp("BC1.1\x0a", header) == 0 ||
 	  strcmp("BC1.1\x0d\x0a", header) == 0) {
@@ -242,6 +238,7 @@ BC::parse_circuit(FILE* const fp)
   return circuit;
 
  error_exit:
+  bcp_clear_assignment_names();
   if(circuit) delete circuit;
   return 0;
 }
