@@ -117,9 +117,11 @@ int main(int argc, const char **argv)
 ";
 
 
+  if(stderr_aliases_input(argc, argv))
+    return 1;
   parse_options(argc, argv);
   verbstr = output_diagnostics(infile, outfilename);
-  if(!verbstr and (verbose or opt_print_input_gates))
+  if(!verbstr)
     return 1;
   
   if(verbose)

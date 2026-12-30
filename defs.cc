@@ -119,11 +119,28 @@ close_output(FILE* const outfile, const char* const outfilename)
   return 0;
 }
 
+/* Option errors can precede opening the first positional argument. */
+bool stderr_aliases_input(int argc, const char** argv)
+{
+  struct stat input, stream;
+  if(fstat(STDERR_FILENO, &stream) != 0 or !S_ISREG(stream.st_mode))
+    return false;
+  for(int i = 1; i < argc; ++i)
+    if(argv[i][0] != '-')
+      return stat(argv[i], &input) == 0 and same_file(input, stream);
+  return fstat(STDIN_FILENO, &input) == 0 and same_file(input, stream);
+}
+
 FILE*
 output_diagnostics(FILE* const infile, const char* const outfilename)
 {
+  /* Check the actual descriptor before any parser or output errors.
+   * Those go to stderr even when verbose messages go to stdout.
+   * A closed stderr slot can be reused by the read-only input itself. */
   struct stat input, stream, target, device;
-  if(fstat(fileno(infile), &input) != 0)
+  if(fstat(fileno(infile), &input) != 0 or
+     (S_ISREG(input.st_mode) and fileno(infile) != STDERR_FILENO and
+      fstat(STDERR_FILENO, &stream) == 0 and same_file(input, stream)))
     return 0;
 
   /* Logging starts before the parser reads the input. */
@@ -138,9 +155,6 @@ output_diagnostics(FILE* const infile, const char* const outfilename)
       return stdout;
   }
 
-  if(S_ISREG(input.st_mode) and fstat(STDERR_FILENO, &stream) == 0 and
-     same_file(input, stream))
-    return 0;
   return stderr;
 }
 
