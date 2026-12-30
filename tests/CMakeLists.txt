@@ -56,3 +56,7 @@ add_mapping_test(cardinality_marks_reversed "x y" 11)
 add_mapping_test(parity "a b c d" 0001 0110 1010 1011 1100 1101 XCNF)
 
 include(operators.cmake)
+
+add_executable(parity_absorption parity_absorption.cc)
+target_link_libraries(parity_absorption PRIVATE bcsat)
+add_test(NAME simplify.parity_absorption COMMAND parity_absorption)

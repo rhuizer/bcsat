@@ -1471,6 +1471,7 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
       /* Incompatible with CNF normalization! */
       if(opts.absorb_children != SimplifyOptions::CHILDABSORB_NONE and
 	 !opts.preserve_cnf_normalized_form) {
+	/* Each absorbed EVEN inverts the current parity, not the initial one. */
 	if(type == tODD) {
 	  bool absorbed = false;
 	  for(ChildAssoc *ca = children; ca; ) {
@@ -1492,7 +1493,7 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
 	       (opts.absorb_children == SimplifyOptions::CHILDABSORB_ALL or
 		!child->has_many_parents())) {
 	      absorbed = true;
-	      type = tEVEN;
+	      type = type == tODD ? tEVEN : tODD;
 	      for(ChildAssoc *gca = child->children; gca;
 		  gca = gca->next_child)
 		add_child(gca->child);
@@ -1534,7 +1535,7 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
 		  gca = gca->next_child)
 		add_child(gca->child);
 	      absorbed = true;
-	      type = tODD;
+	      type = type == tODD ? tEVEN : tODD;
 	      ChildAssoc *next_ca = ca->next_child;
 	      delete ca;
 	      ca = next_ca;
