@@ -74,6 +74,9 @@ usage(FILE* const fp, const char* argv0)
 static void
 parse_options(const int argc, const char** argv)
 {
+  const char permute[] = "-permute_cnf=";
+  const size_t prefix_length = sizeof(permute) - 1;
+
   /* Set default options */
   simplify_opts.use_coi = true;
 #ifdef DEVELOPEMENT
@@ -85,7 +88,8 @@ parse_options(const int argc, const char** argv)
       verbose = true;
     else if(strcmp(argv[i], "-polarity_cnf") == 0)
       opt_cnf_polarity = true;
-    else if(sscanf(argv[i], "-permute_cnf=%u", &opt_cnf_permute_seed) == 1)
+    else if(strncmp(argv[i], permute, prefix_length) == 0 and
+            parse_unsigned(argv[i] + prefix_length, opt_cnf_permute_seed))
       opt_cnf_permute = true;
     else if(strcmp(argv[i], "-all") == 0)
       opt_preserve_all_solutions = true;
