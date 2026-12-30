@@ -1,0 +1,3 @@
+BC1.1
+shared := b | c;
+ASSIGN a == shared, !(shared & d), [1,2](b,!c,d);

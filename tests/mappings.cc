@@ -14,6 +14,7 @@ struct Formula {
   int variables = -1;
   map<string, int> names;
   vector<vector<int>> clauses;
+  vector<vector<int>> xor_clauses;
 };
 
 static int number(const string& token)
@@ -25,10 +26,11 @@ static int number(const string& token)
   return value;
 }
 
-static Formula read_cnf(istream& input)
+static Formula read_cnf(istream& input, const string& format)
 {
   Formula cnf;
   int count = -1;
+  bool is_xor = false;
   vector<int> clause;
   string line;
   while(getline(input, line)) {
@@ -49,7 +51,7 @@ static Formula read_cnf(istream& input)
     if(token == "p") {
       string kind, vars, clauses, extra;
       if(cnf.variables != -1 or !(fields >> kind >> vars >> clauses) or
-         kind != "cnf" or fields >> extra)
+         kind != format or fields >> extra)
         throw runtime_error("Invalid DIMACS header: " + line);
       cnf.variables = number(vars);
       count = number(clauses);
@@ -61,6 +63,11 @@ static Formula read_cnf(istream& input)
     }
     if(cnf.variables < 0)
       throw runtime_error("Clause before DIMACS header");
+    if(token == "x") {
+      if(format != "xcnf" or !clause.empty() or !(fields >> token))
+        throw runtime_error("Unexpected XOR clause: " + line);
+      is_xor = true;
+    }
     do {
       const int literal = number(token);
       if(literal < -cnf.variables or literal > cnf.variables)
@@ -68,14 +75,18 @@ static Formula read_cnf(istream& input)
       if(literal)
         clause.push_back(literal);
       else {
-        cnf.clauses.push_back(clause);
+        (is_xor ? cnf.xor_clauses : cnf.clauses).push_back(clause);
         clause.clear();
+        is_xor = false;
       }
     } while(fields >> token);
   }
+  // bc2cnf counts only ordinary clauses in the XCNF header.
   if(input.bad() or !input.eof() or cnf.variables < 0 or !clause.empty() or
      cnf.clauses.size() != static_cast<size_t>(count))
     throw runtime_error("Incomplete CNF or incorrect clause count");
+  if(format == "xcnf" and cnf.xor_clauses.empty())
+    throw runtime_error("XCNF fixture did not exercise an XOR clause");
   for(const auto& entry : cnf.names) {
     const int literal = entry.second;
     if(!literal or literal < -cnf.variables or literal > cnf.variables)
@@ -121,7 +132,11 @@ static void check(const Formula& cnf, const string& inputs,
     auto satisfied = [&](const vector<int>& clause) {
       return any_of(clause.begin(), clause.end(), value);
     };
-    if(!all_of(cnf.clauses.begin(), cnf.clauses.end(), satisfied))
+    auto odd = [&](const vector<int>& clause) {
+      return count_if(clause.begin(), clause.end(), value) % 2 == 1;
+    };
+    if(!all_of(cnf.clauses.begin(), cnf.clauses.end(), satisfied) or
+       !all_of(cnf.xor_clauses.begin(), cnf.xor_clauses.end(), odd))
       continue;
     if(expected.empty())
       throw runtime_error("Expected UNSAT but found a satisfying assignment");
@@ -143,11 +158,13 @@ static void check(const Formula& cnf, const string& inputs,
 int main(int argc, char** argv)
 {
   try {
-    if(argc < 3 or (string(argv[1]) != "default" and string(argv[1]) != "all"))
-      throw runtime_error("Expected mode, input names and truth table rows");
-    const Formula cnf = read_cnf(cin);
-    const set<string> expected(argv + 3, argv + argc);
-    check(cnf, argv[2], expected, string(argv[1]) == "all");
+    if(argc < 4 or
+       (string(argv[1]) != "default" and string(argv[1]) != "all") or
+       (string(argv[2]) != "cnf" and string(argv[2]) != "xcnf"))
+      throw runtime_error("Expected mode, format, inputs and truth table rows");
+    const Formula cnf = read_cnf(cin, argv[2]);
+    const set<string> expected(argv + 4, argv + argc);
+    check(cnf, argv[3], expected, string(argv[1]) == "all");
     return 0;
   } catch(const exception& error) {
     cerr << error.what() << '\n';

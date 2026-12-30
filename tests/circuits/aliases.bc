@@ -1,0 +1,3 @@
+BC1.1
+copy := b;
+ASSIGN a == copy, c == !copy, [1,2](b,d,e);

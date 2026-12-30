@@ -1,0 +1,4 @@
+BC1.0
+same := EQUIV(a, ITE(b, OR(c,d), AND(c,d)));
+some := [1,2](b,c,d);
+ASSIGN same, some;

@@ -1,0 +1,4 @@
+BC1.1
+ASSIGN a == !later, [1,2](b,c,d);
+later := b & c;
+a;
