@@ -153,9 +153,8 @@ main(const int argc, const char** argv)
   BC *circuit = 0;
   int max_var_num;
 
-  verbstr = stdout;
-
   parse_options(argc, argv);
+  verbstr = outfile == stdout ? stderr : stdout;
   
   verbose_print("Parsing from %s\n", infilename?infilename:"stdin");
 
