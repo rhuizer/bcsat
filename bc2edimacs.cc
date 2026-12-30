@@ -101,9 +101,8 @@ main(const int argc, const char** argv)
 {
   BC* circuit = 0;
 
-  verbstr = stdout;
-
   parse_options(argc, argv);
+  verbstr = output_diagnostics(outfilename);
   
   if(verbose) {
     fprintf(verbstr, "parsing from %s\n", infilename?infilename:"stdin");

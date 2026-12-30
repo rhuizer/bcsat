@@ -127,9 +127,8 @@ int main(const int argc, const char **argv)
   vector<int> parameters;
   vector<int> IOs;
 
-  verbstr = stdout;
-
   parse_options(argc, argv);
+  verbstr = output_diagnostics(outfilename);
   
   if(verbose) {
     fprintf(verbstr, "parsing from %s\n", infilename?infilename:"stdin");

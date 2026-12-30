@@ -117,9 +117,8 @@ int main(int argc, const char **argv)
 ";
 
 
-  verbstr = stdout;
-
   parse_options(argc, argv);
+  verbstr = output_diagnostics(outfilename);
   
   if(verbose)
     {
