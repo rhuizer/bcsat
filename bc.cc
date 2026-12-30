@@ -1134,12 +1134,13 @@ BC::get_bottom_up_ordering() const
 void
 BC::compute_stats(unsigned int &max_min_height, unsigned int &max_max_height)
 {
+  const std::vector<Gate*>* const ordering = get_bottom_up_ordering();
   max_min_height = 0;
   max_max_height = 0;
 
   reset_temp_fields(-1);
 
-  for(Gate *gate = first_gate; gate; gate = gate->next)
+  for(Gate* gate : *ordering)
     {
       const unsigned int min_height = gate->compute_min_height();
       if(min_height > max_min_height)
@@ -1148,13 +1149,14 @@ BC::compute_stats(unsigned int &max_min_height, unsigned int &max_max_height)
 
   reset_temp_fields(-1);
 
-  for(Gate *gate = first_gate; gate; gate = gate->next)
+  for(Gate* gate : *ordering)
     {
       const unsigned int max_height = gate->compute_max_height();
       if(max_height > max_max_height)
 	max_max_height = max_height;
     }
 
+  delete ordering;
   reset_temp_fields(0);
 }
 

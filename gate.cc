@@ -5227,14 +5227,8 @@ bool Gate::check_consistency()
  *
  **************************************************************************/
 
-/*
- * WARNING: uses temp fields (assumes that they are initialized to -1)
- */
 unsigned int Gate::compute_min_height()
 {
-  if(temp >= 0)
-    return (unsigned int)temp;
-  
   if(!children)
     {
       temp = 0;
@@ -5244,7 +5238,8 @@ unsigned int Gate::compute_min_height()
   unsigned int min_height = UINT_MAX;
   for(ChildAssoc *ca = children; ca; ca = ca->next_child)
     {
-      unsigned int height = ca->child->compute_min_height();
+      DEBUG_ASSERT(ca->child->temp >= 0);
+      const unsigned int height = ca->child->temp;
       if(height < min_height)
 	min_height = height;
     }
@@ -5255,14 +5250,8 @@ unsigned int Gate::compute_min_height()
 }
 
 
-/*
- * WARNING: uses temp fields (assumes that they are initialized to -1)
- */
 unsigned int Gate::compute_max_height()
 {
-  if(temp >= 0)
-    return (unsigned int)temp;
-  
   if(!children)
     {
       temp = 0;
@@ -5272,7 +5261,8 @@ unsigned int Gate::compute_max_height()
   unsigned int max_height = 0;
   for(ChildAssoc *ca = children; ca; ca = ca->next_child)
     {
-      unsigned int height = ca->child->compute_max_height();
+      DEBUG_ASSERT(ca->child->temp >= 0);
+      const unsigned int height = ca->child->temp;
       if(height > max_height)
 	max_height = height;
     }

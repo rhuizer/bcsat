@@ -80,9 +80,7 @@ private:
    */
   bool check_consistency();
 
-  /*
-   * WARNING: use temp fields
-   */
+  /* Children must already have their respective heights in temp. */
   unsigned int compute_min_height();
   unsigned int compute_max_height();
 
