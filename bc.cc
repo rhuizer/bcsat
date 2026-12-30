@@ -797,8 +797,10 @@ BC::print(FILE * const fp)
   static char temp_name[32];
   unsigned int temp_counter = 1;
 
-  if(!apply_assignments()) {
-    fprintf(fp, "BC1.0\n_t1 := F;\nASSIGN _t1;\n");
+  /* BC1.0 requires at least one gate, even for an empty conjunction. */
+  const bool consistent = apply_assignments();
+  if(!consistent or !first_gate) {
+    fprintf(fp, "BC1.0\n_t1 := %c;\nASSIGN _t1;\n", consistent ? 'T' : 'F');
     return;
   }
 

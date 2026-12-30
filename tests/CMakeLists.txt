@@ -101,6 +101,10 @@ add_export_test(assign_conflict "")
 add_export_test(assign_false "g1" 0)
 add_export_test(assign_true "g1" 1 ACTION mir)
 
+add_executable(empty_print empty_print.cc)
+target_link_libraries(empty_print PRIVATE bcsat)
+add_test(NAME export.empty.bc COMMAND empty_print)
+
 add_executable(downward_bcp downward_bcp.cc)
 target_link_libraries(downward_bcp PRIVATE bcsat)
 add_test(NAME simplify.downward_bcp COMMAND downward_bcp)
