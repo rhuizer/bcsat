@@ -283,6 +283,7 @@ int BC::minisat_solve(const bool perform_simplifications
 		  minisat_lit = ~minisat_lit;
 		clause.push(minisat_lit);
 	      }
+	    delete cl;
 	    /* Add clause to Minisat */
 	    solver->addClause(clause);
 	    nof_clauses++;
