@@ -131,6 +131,20 @@ parse_options(const int argc, const char** argv)
   }
 }
 
+static void
+print_mapping(const Gate* gate, int literal)
+{
+  assert(literal != 0);
+  for(const Handle* h = gate->handles; h; h = h->get_next())
+    {
+      if(h->get_type() != Handle::ht_NAME)
+        continue;
+      const char* name = static_cast<const NameHandle*>(h)->get_name();
+      DEBUG_ASSERT(name);
+      fprintf(outfile, "c %s <-> %d\n", name, literal);
+    }
+}
+
 int
 main(const int argc, const char** argv)
 {
@@ -343,20 +357,10 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
 	continue;
       if(opt_cnf_polarity && gate->type != Gate::tVAR)
 	continue;
-      const Handle* handle = gate->handles;
-      while(handle) {
-	if(handle->get_type() == Handle::ht_NAME) {
-	  const char* const name = ((NameHandle *)handle)->get_name();
-	  DEBUG_ASSERT(name);
-	  if(opt_cnf_notless && gate->type == Gate::tNOT) {
-	    fprintf(outfile, "c %s <-> %d\n", name,
-		    -gate->children->child->temp);
-	  } else {
-	    fprintf(outfile, "c %s <-> %d\n", name, gate->temp);
-	  }
-	}
-	handle = handle->get_next();
-      }
+      const int literal = (opt_cnf_notless && gate->type == Gate::tNOT)
+        ? -gate->children->child->temp : gate->temp;
+      assert(abs(literal) <= max_var_num);
+      print_mapping(gate, literal);
     }
 
 
@@ -562,27 +566,18 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
   verbose_print(" done\n");
   verbose_print("Printing a dummy cnf containing the solution in comments\n");
 
-  /*
-   * Print satisfying truth assignment
-   */
-  fprintf(outfile, "c The instance was satisfiable\n");
-  for(Gate *gate = circuit->first_gate; gate; gate = gate->next)
-    {
-      assert(gate->determined);
-      Handle *handle = gate->handles;
-      while(handle) {
-	if(handle->get_type() == Handle::ht_NAME) {
-	  const char *name = ((NameHandle *)handle)->get_name();
-	  DEBUG_ASSERT(name);
-	  fprintf(outfile, "c %s <-> %s\n", name, gate->value?"T":"F");
-	}
-	handle = handle->get_next();
+  /* All values share one variable fixed true by the unit clause. */
+  {
+    const int true_literal = 1;
+    fprintf(outfile, "c The instance was satisfiable\n");
+    for(const Gate* gate = circuit->first_gate; gate; gate = gate->next)
+      {
+        assert(gate->determined);
+        print_mapping(gate, gate->value ? true_literal : -true_literal);
       }
-    }
-  /* And a dummy satisfiable CNF */
-  if(opt_output_xcnf) fprintf(outfile, "p xcnf 1 1\n");
-  else fprintf(outfile, "p cnf 1 1\n");
-  fprintf(outfile, "1 0\n");
+    fprintf(outfile, "p %s 1 1\n", opt_output_xcnf ? "xcnf" : "cnf");
+    fprintf(outfile, "%d 0\n", true_literal);
+  }
   verbose_print("Done\n");
 
   /* Clean'n'exit */
