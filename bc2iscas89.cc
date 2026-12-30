@@ -383,7 +383,7 @@ int main(int argc, const char **argv)
 	gate->write_iscas89_name(outfile);
 	fprintf(outfile, ")\n");
       }
-    if(opt_preserve_all_solutions && !constrained) {
+    if(!constrained) {
       /* Keep free inputs free without emitting an empty AND. */
       const Gate* const input = ordering->back();
       fprintf(outfile, "n_%u = NOT(", input->index);
