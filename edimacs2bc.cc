@@ -243,6 +243,12 @@ int main(const int argc, const char **argv)
 	    /* AND */
 	    assert(nof_parameters == -1);
 	    assert(IOs.size() >= 1);
+	    if(IOs.size() == 1)
+	      {
+		fprintf(outfile, "g%d := %sT;\n", abs(IOs[0]),
+			(IOs[0]>0)?"":"~");
+		break;
+	      }
 	    fprintf(outfile, "g%d := %sAND(", abs(IOs[0]), (IOs[0]>0)?"":"~");
 	    const char *sep = "";
 	    for(unsigned int i = 1; i < IOs.size(); i++)
