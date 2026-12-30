@@ -132,16 +132,18 @@ parse_options(const int argc, const char** argv)
 }
 
 static void
-print_mapping(const Gate* gate, int literal)
+print_mapping(const Gate* gate, int literal, bool inputs_only)
 {
   assert(literal != 0);
   for(const Handle* h = gate->handles; h; h = h->get_next())
     {
       if(h->get_type() != Handle::ht_NAME)
         continue;
-      const char* name = static_cast<const NameHandle*>(h)->get_name();
-      DEBUG_ASSERT(name);
-      fprintf(outfile, "c %s <-> %d\n", name, literal);
+      const NameHandle* name = static_cast<const NameHandle*>(h);
+      if(inputs_only and !name->is_original_input())
+        continue;
+      DEBUG_ASSERT(name->get_name());
+      fprintf(outfile, "c %s <-> %d\n", name->get_name(), literal);
     }
 }
 
@@ -267,14 +269,27 @@ main(const int argc, const char** argv)
 
     /* sat_exit evaluates solved circuits directly. Otherwise the CNF must
      * retain the definitions that replaced original inputs. */
-    if(!keep_all and nof_relevant_gates != 0)
-      for(BC::GateNameMap::iterator ni = circuit->named_gates.begin();
-          ni != circuit->named_gates.end(); ni++)
-        {
-          const NameHandle* const name = (*ni).second;
-          if(name->is_original_input())
-            name->get_gate()->mark_coi(nof_relevant_gates);
-        }
+    if(nof_relevant_gates != 0 and (!keep_all or opt_cnf_polarity))
+      {
+        if(opt_cnf_polarity)
+          circuit->mir_compute_polarity_information();
+
+        for(BC::GateNameMap::iterator ni = circuit->named_gates.begin();
+            ni != circuit->named_gates.end(); ni++)
+          {
+            const NameHandle* const name = (*ni).second;
+            if(!name->is_original_input())
+              continue;
+            Gate* const gate = name->get_gate();
+            gate->mark_coi(nof_relevant_gates);
+            if(!opt_cnf_polarity or gate->determined)
+              continue;
+
+            /* A mapped definition must be exact for either input value. */
+            gate->mir_propagate_polarity(true);
+            gate->mir_propagate_polarity(false);
+          }
+      }
 
     verbose_print("The circuit has %d relevant gates\n", nof_relevant_gates);
     if(nof_relevant_gates == 0)
@@ -355,20 +370,12 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
       assert(gate->temp <= max_var_num);
       if(gate->temp == -1)
 	continue;
-      if(opt_cnf_polarity && gate->type != Gate::tVAR)
-	continue;
       const int literal = (opt_cnf_notless && gate->type == Gate::tNOT)
         ? -gate->children->child->temp : gate->temp;
       assert(abs(literal) <= max_var_num);
-      print_mapping(gate, literal);
+      const bool inputs_only = opt_cnf_polarity and gate->type != Gate::tVAR;
+      print_mapping(gate, literal, inputs_only);
     }
-
-
-  /*
-   * Compute polarity info if needed
-   */
-  if(opt_cnf_polarity)
-    circuit->mir_compute_polarity_information();
 
 
   {
@@ -573,7 +580,7 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
     for(const Gate* gate = circuit->first_gate; gate; gate = gate->next)
       {
         assert(gate->determined);
-        print_mapping(gate, gate->value ? true_literal : -true_literal);
+        print_mapping(gate, gate->value ? true_literal : -true_literal, false);
       }
     fprintf(outfile, "p %s 1 1\n", opt_output_xcnf ? "xcnf" : "cnf");
     fprintf(outfile, "%d 0\n", true_literal);
