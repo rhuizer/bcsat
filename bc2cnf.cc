@@ -58,7 +58,7 @@ usage(FILE* const fp, const char* argv0)
 "\n"
 "  -v              switch verbose mode on\n"
 "  -all            preserve all solutions (default: preserve satisfiability)\n"
-"  -nosimplify     do not perform simplifications\n"
+"  -nosimplify     disable simplifications and cone-of-influence reduction\n"
 "  -nocoi          do not perform final cone of influence\n"
 "  -nots           perform an unoptimized CNF-translation with NOT-gates\n"
 "  -polarity_cnf   use polarity exploiting CNF translation\n"
@@ -90,7 +90,10 @@ parse_options(const int argc, const char** argv)
     else if(strcmp(argv[i], "-all") == 0)
       opt_preserve_all_solutions = true;
     else if(strcmp(argv[i], "-nosimplify") == 0)
-      opt_perform_simplifications = false;
+      {
+        opt_perform_simplifications = false;
+        simplify_opts.use_coi = false;
+      }
     else if(strcmp(argv[i], "-nocoi") == 0)
       simplify_opts.use_coi = false;
     else if(strcmp(argv[i], "-nots") == 0)
