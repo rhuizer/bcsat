@@ -18,6 +18,9 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdarg>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include "defs.hh"
 #include "bc.hh"
 
@@ -113,16 +116,12 @@ parse_options(const int argc, const char** argv)
     }
     else {
       if(infile != stdin) {
-	if(outfile != stdout) {
+	if(outfilename) {
 	  fprintf(stderr, "too many file arguments\n");
 	  usage(stderr, argv[0]);
 	  exit(1);
 	}
 	outfilename = argv[i];
-	outfile = fopen(argv[i], "w");
-	if(!outfile) {
-	  fprintf(stderr, "cannot open `%s' for output\n", argv[i]);
-	  exit(1); }
       }
       else {
 	infilename = argv[i];
@@ -133,6 +132,45 @@ parse_options(const int argc, const char** argv)
       }
     }
   }
+}
+
+static bool
+same_file(const struct stat& a, const struct stat& b)
+{
+  return a.st_dev == b.st_dev and a.st_ino == b.st_ino;
+}
+
+static FILE*
+open_output()
+{
+  /* Check the opened files before truncating, including hard links. */
+  const int fd = open(outfilename, O_WRONLY | O_CREAT, 0666);
+  if(fd < 0)
+    return 0;
+
+  FILE* const fp = fdopen(fd, "w");
+  if(!fp) {
+    close(fd);
+    return 0;
+  }
+
+  struct stat input, output;
+  if(fstat(fileno(infile), &input) != 0 or fstat(fd, &output) != 0) {
+    fclose(fp);
+    return 0;
+  }
+  if(!S_ISREG(output.st_mode))
+    return fp;
+  if(same_file(input, output)) {
+    fprintf(stderr, "input and output refer to the same file\n");
+    fclose(fp);
+    return 0;
+  }
+  if(ftruncate(fd, 0) != 0) {
+    fclose(fp);
+    return 0;
+  }
+  return fp;
 }
 
 static void
@@ -158,7 +196,7 @@ main(const int argc, const char** argv)
   int max_var_num;
 
   parse_options(argc, argv);
-  verbstr = outfile == stdout ? stderr : stdout;
+  verbstr = outfilename ? stdout : stderr;
   const char* const format = opt_output_xcnf ? "xcnf" : "cnf";
   
   verbose_print("Parsing from %s\n", infilename?infilename:"stdin");
@@ -166,7 +204,15 @@ main(const int argc, const char** argv)
   circuit = BC::parse_circuit(infile);
   if(circuit == 0)
     exit(1);
-    
+
+  if(outfilename) {
+    outfile = open_output();
+    if(!outfile) {
+      fprintf(stderr, "cannot open `%s' for output\n", outfilename);
+      delete circuit;
+      return 1;
+    }
+  }
   if(infilename)
     fclose(infile);
 
