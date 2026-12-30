@@ -727,6 +727,19 @@ BC::destructive_coi()
       if(gate->determined)
 	gate->mark_coi(nof_relevant_gates);
     }
+  /* Unregister names while their gates and handles are still alive. */
+  GateNameMap::iterator ni = named_gates.begin();
+  while(ni != named_gates.end()) {
+    GateNameMap::iterator current = ni;
+    ++ni;
+    NameHandle* const handle = (*current).second;
+    if(handle->get_gate()->temp == -1) {
+      char* const name = (*current).first;
+      named_gates.erase(current);
+      delete handle;
+      free(name);
+    }
+  }
   for(Gate* gate = first_gate; gate; gate = gate->next)
     {
       if(gate->temp == -1) {
