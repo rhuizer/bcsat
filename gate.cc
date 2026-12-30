@@ -1929,9 +1929,12 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
       if(type != tTHRESHOLD)
 	return true;
 
+      const unsigned int old_size = nof_children();
       if(opts.remove_g_not_g_children and
 	 !remove_cardinality_g_not_g(bc))
 	return false;
+      if(type == tTHRESHOLD and nof_children() != old_size)
+	add_in_pstack(bc);
 
       return true;
     }
