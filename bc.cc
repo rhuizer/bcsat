@@ -1415,6 +1415,9 @@ BC::simplify(const SimplifyOptions& opts)
   return true;
   
  conflict_exit:
+  /* Simplification may already have removed the conflicting operands. */
+  contradictory = true;
+
   /* Clear pstack */
   while(pstack)
     {

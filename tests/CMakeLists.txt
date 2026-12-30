@@ -73,9 +73,10 @@ add_dependencies(test_export mappings edimacs2bc)
 add_test(NAME consistency.forced COMMAND test_export check)
 
 function(add_export_test name inputs)
+  cmake_parse_arguments(PARSE_ARGV 2 test "" "ACTION" "")
   set(args)
   if(NOT name STREQUAL forced)
-    set(args "${CMAKE_CURRENT_SOURCE_DIR}/circuits/${name}.bc")
+    set(args "${CMAKE_CURRENT_SOURCE_DIR}/circuits/${name}.bc" ${test_ACTION})
   endif()
   foreach(format IN ITEMS bc edimacs)
     set(decode)
@@ -86,7 +87,7 @@ function(add_export_test name inputs)
       COMMAND "${CMAKE_COMMAND}"
         "-DEXPORT=$<TARGET_FILE:test_export>"
         "-DARGS=${format};${args}" ${decode}
-        "-DINPUTS=${inputs}" "-DROWS=${ARGN}"
+        "-DINPUTS=${inputs}" "-DROWS=${test_UNPARSED_ARGUMENTS}"
         "-DBC2CNF=$<TARGET_FILE:bc2cnf>"
         "-DCHECKER=$<TARGET_FILE:mappings>"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/roundtrip.cmake")
@@ -94,6 +95,7 @@ function(add_export_test name inputs)
 endfunction()
 
 add_export_test(forced "")
+add_export_test(simplify_conflict "" ACTION conflict)
 add_export_test(unsatisfiable "")
 add_export_test(assign_conflict "")
 add_export_test(assign_false "g1" 0)
