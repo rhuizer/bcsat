@@ -413,10 +413,25 @@ Gate::mark_coi(int& counter)
 {
   if(temp >= 0)
     return;
-  temp = counter;
-  counter += 1;
-  for(const ChildAssoc* ca = children; ca; ca = ca->next_child)
-    ca->child->mark_coi(counter);
+  temp = counter++;
+
+  /* Resume at the next sibling to preserve depth-first numbering. */
+  std::vector<const ChildAssoc*> pending;
+  if(children)
+    pending.push_back(children);
+  while(!pending.empty()) {
+    const ChildAssoc* const edge = pending.back();
+    pending.pop_back();
+    if(edge->next_child)
+      pending.push_back(edge->next_child);
+
+    Gate* const child = edge->child;
+    if(child->temp >= 0)
+      continue;
+    child->temp = counter++;
+    if(child->children)
+      pending.push_back(child->children);
+  }
 }
 
 
