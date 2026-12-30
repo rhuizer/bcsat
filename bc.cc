@@ -1244,7 +1244,8 @@ BC::cnf_normalize()
       pstack = gate;
     }
 
-  /* Normalize gates until pstack is empty */
+  /* On conflict, drain the stack without normalizing any more gates. */
+  bool consistent = true;
   while(pstack)
     {
       Gate *gate = pstack;
@@ -1252,9 +1253,11 @@ BC::cnf_normalize()
       gate->in_pstack = false;
       pstack = gate->pstack_next;
       gate->pstack_next = 0;
-      if(!gate->cnf_normalize(this))
-	return false;
+      if(consistent)
+	consistent = gate->cnf_normalize(this);
     }
+  if(!consistent)
+    return false;
   
   remove_deleted_gates(nof_removed, nof_gates);
 
