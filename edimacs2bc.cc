@@ -217,7 +217,7 @@ int main(const int argc, const char **argv)
 	    /* FALSE */
 	    assert(nof_parameters == -1);
 	    assert(IOs.size() == 1);
-	    fprintf(outfile, "g%d := %sFALSE\n",abs(IOs[0]),(IOs[0]>0)?"":"~");
+	    fprintf(outfile, "g%d := %sF;\n", abs(IOs[0]), (IOs[0]>0)?"":"~");
 	    break;
 	  }
 	case 2:
@@ -225,7 +225,7 @@ int main(const int argc, const char **argv)
 	    /* TRUE */
 	    assert(nof_parameters == -1);
 	    assert(IOs.size() == 1);
-	    fprintf(outfile, "g%d := %sTRUE\n",abs(IOs[0]),(IOs[0]>0)?"":"~");
+	    fprintf(outfile, "g%d := %sT;\n", abs(IOs[0]), (IOs[0]>0)?"":"~");
 	    break;
 	  }
 	case 3:
