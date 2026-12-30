@@ -129,8 +129,13 @@ static int read_int(FILE * const fp)
 
 int main(const int argc, const char **argv)
 {
+  struct EdimacsGate {
+    int type;
+    int bound;
+    vector<int> literals;
+  };
+  vector<EdimacsGate> gates;
   int nof_vars = 0;
-  vector<int> IOs;
 
   parse_options(argc, argv);
   verbstr = output_diagnostics(infile, outfilename);
@@ -174,15 +179,6 @@ int main(const int argc, const char **argv)
       exit(1);
     }
   
-  outfile = open_output(infile, outfilename);
-  if(!outfile) {
-    fprintf(stderr, "cannot open `%s' for output\n",
-            outfilename ? outfilename : "stdout");
-    return 1;
-  }
-
-  fprintf(outfile, "BC1.0\n");
-
   /*
    * Read gate definitions
    */
@@ -217,7 +213,8 @@ int main(const int argc, const char **argv)
         return 1;
       }
 
-      IOs.clear();
+      gates.push_back({type, bound, {}});
+      vector<int>& IOs = gates.back().literals;
       int IO = read_int(infile);
       while(IO != 0)
 	{
@@ -233,6 +230,26 @@ int main(const int argc, const char **argv)
         fprintf(stderr, "Error at line %u: invalid gate arity\n", line_num);
         return 1;
       }
+    }
+  if(ferror(infile)) {
+    fprintf(stderr, "Error reading input at line %u\n", line_num);
+    return 1;
+  }
+
+  /* Do not truncate the destination until the entire input has parsed. */
+  outfile = open_output(infile, outfilename);
+  if(!outfile) {
+    fprintf(stderr, "cannot open `%s' for output\n",
+            outfilename ? outfilename : "stdout");
+    return 1;
+  }
+
+  fprintf(outfile, "BC1.0\n");
+  for(const EdimacsGate& gate : gates)
+    {
+      const int type = gate.type;
+      const int bound = gate.bound;
+      const vector<int>& IOs = gate.literals;
 
       /* BC1.0 requires nonempty operand lists. ATLEAST also handles
        * impossible bounds in its own case below. */
