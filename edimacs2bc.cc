@@ -381,9 +381,20 @@ int main(const int argc, const char **argv)
 	    /* ATLEAST */
 	    assert(nof_parameters == 1);
 	    assert(IOs.size() >= 1);
-	    fprintf(outfile, "g%d := %s[%d,%lu](",
+	    const int bound = parameters[0];
+	    const size_t arity = IOs.size() - 1;
+	    if(bound < 0) {
+	      fprintf(stderr, "Error at line %u: negative bound\n", line_num);
+	      return 1;
+	    }
+	    if(arity == 0 or static_cast<size_t>(bound) > arity) {
+	      const bool value = (bound == 0) == (IOs[0] > 0);
+	      fprintf(outfile, "g%d := %s;\n", abs(IOs[0]), value?"T":"F");
+	      break;
+	    }
+	    fprintf(outfile, "g%d := %s[%d,%zu](",
 		    abs(IOs[0]), (IOs[0]>0)?"":"~",
-		    parameters[0], (long unsigned int)IOs.size()-1);
+		    bound, arity);
 	    const char *sep = "";
 	    for(unsigned int i = 1; i < IOs.size(); i++)
 	      {
