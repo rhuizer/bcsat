@@ -5162,7 +5162,8 @@ bool Gate::check_consistency()
       return true;
     }
     /* value == false */
-    if(nof_true == nof_children || nof_false == nof_children)
+    if(nof_children <= 1 or nof_true == nof_children or
+       nof_false == nof_children)
       return false;
     return true;
   case tOR:

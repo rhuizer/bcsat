@@ -95,3 +95,7 @@ add_export_test(assign_false "g1" 0)
 add_executable(downward_bcp downward_bcp.cc)
 target_link_libraries(downward_bcp PRIVATE bcsat)
 add_test(NAME simplify.downward_bcp COMMAND downward_bcp)
+
+add_executable(unary_equiv unary_equiv.cc)
+target_link_libraries(unary_equiv PRIVATE bcsat)
+add_test(NAME consistency.unary_equiv COMMAND unary_equiv)
