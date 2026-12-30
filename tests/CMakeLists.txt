@@ -66,7 +66,11 @@ target_link_libraries(test_export PRIVATE bcsat)
 add_dependencies(test_export mappings edimacs2bc)
 add_test(NAME consistency.forced COMMAND test_export check)
 
-function(add_export_test name)
+function(add_export_test name inputs)
+  set(args)
+  if(NOT name STREQUAL forced)
+    set(args "${CMAKE_CURRENT_SOURCE_DIR}/circuits/${name}.bc")
+  endif()
   foreach(format IN ITEMS bc edimacs)
     set(decode)
     if(format STREQUAL edimacs)
@@ -75,11 +79,15 @@ function(add_export_test name)
     add_test(NAME export.${name}.${format}
       COMMAND "${CMAKE_COMMAND}"
         "-DEXPORT=$<TARGET_FILE:test_export>"
-        "-DARGS=${format};${ARGN}" ${decode}
+        "-DARGS=${format};${args}" ${decode}
+        "-DINPUTS=${inputs}" "-DROWS=${ARGN}"
         "-DBC2CNF=$<TARGET_FILE:bc2cnf>"
         "-DCHECKER=$<TARGET_FILE:mappings>"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/roundtrip.cmake")
   endforeach()
 endfunction()
 
-add_export_test(forced)
+add_export_test(forced "")
+add_export_test(unsatisfiable "")
+add_export_test(assign_conflict "")
+add_export_test(assign_false "g1" 0)

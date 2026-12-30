@@ -156,7 +156,6 @@ BC::parse_circuit(FILE* const fp)
 	  fprintf(stderr, "gate '%s' assigned to true but not defined\n", *ci);
 	  goto error_exit;
 	}
-	/*circuit->force_true(handle->get_gate());*/
 	circuit->assigned_to_true.push_back(handle->get_gate());
       }
     for(std::list<char*>::iterator ci = bcp_false_gate_names.begin();
@@ -168,7 +167,6 @@ BC::parse_circuit(FILE* const fp)
 	  fprintf(stderr, "gate '%s' assigned to false but not defined\n", *ci);
 	  goto error_exit;
 	}
-	/*circuit->force_false(handle->get_gate());*/
 	circuit->assigned_to_false.push_back(handle->get_gate());
       }
     bcp_clear_assignment_names();
@@ -481,6 +479,24 @@ void BC::release_gate(Gate * const gate)
 
 
 
+/* Consume parsed assignments before a rewrite can delete their gates. */
+bool BC::apply_assignments()
+{
+  if(contradictory)
+    return false;
+
+  for(Gate* gate : assigned_to_true)
+    if(!force_true(gate))
+      return false;
+  for(Gate* gate : assigned_to_false)
+    if(!force_false(gate))
+      return false;
+
+  assigned_to_true.clear();
+  assigned_to_false.clear();
+  return true;
+}
+
 bool
 BC::force_false(Gate* const g)
 {
@@ -716,6 +732,9 @@ BC::depends_on(Gate * const gate1, Gate * const gate2)
 void
 BC::destructive_coi()
 {
+  if(!apply_assignments())
+    return;
+
   reset_temp_fields(-1);
   int nof_relevant_gates = 0;
   for(Gate* gate = first_gate; gate; gate = gate->next)
@@ -778,7 +797,7 @@ BC::print(FILE * const fp)
   static char temp_name[32];
   unsigned int temp_counter = 1;
 
-  if(contradictory) {
+  if(!apply_assignments()) {
     fprintf(fp, "BC1.0\n_t1 := F;\nASSIGN _t1;\n");
     return;
   }
@@ -1055,6 +1074,9 @@ BC::to_dot(FILE * const fp) const
 
 bool BC::share()
 {
+  if(!apply_assignments())
+    return false;
+
   unsigned int nof_gates, nof_edges, nof_removed;
 
   if(!first_gate) return true;
@@ -1247,6 +1269,9 @@ BC::remove_deleted_gates(unsigned int &removed, unsigned int &remaining)
 bool
 BC::cnf_normalize()
 {
+  if(!apply_assignments())
+    return false;
+
   unsigned int nof_gates, nof_removed;
 
   assert(!pstack);
@@ -1291,6 +1316,9 @@ BC::cnf_normalize()
 bool
 BC::edimacs_normalize()
 {
+  if(!apply_assignments())
+    return false;
+
   unsigned int nof_gates, nof_removed;
 
   assert(!pstack);
@@ -1338,6 +1366,9 @@ BC::edimacs_normalize()
 bool
 BC::simplify(const SimplifyOptions& opts)
 {
+  if(!apply_assignments())
+    return false;
+
   unsigned int nof_gates, nof_removed, nof_edges;
 
   changed = true;
@@ -1424,7 +1455,7 @@ BC::to_edimacs(FILE *out, const bool notless, const bool do_simplify)
   /*
    * Normalize gates
    */
-  if(contradictory or !edimacs_normalize())
+  if(!edimacs_normalize())
     goto unsat_exit;
   
   
@@ -1634,7 +1665,7 @@ void BC::mir_compute_polarity_information()
  */
 bool BC::check_consistency()
 {
-  if(contradictory)
+  if(!apply_assignments())
     return false;
 
   for(Gate *gate = first_gate; gate; gate = gate->next) {

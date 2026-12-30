@@ -191,24 +191,6 @@ main(const int argc, const char** argv)
     }
   
   /*
-   * Mark values of assigned gates
-   */
-  while(!circuit->assigned_to_true.empty())
-    {
-      Gate *gate = circuit->assigned_to_true.front();
-      circuit->assigned_to_true.pop_front();
-      if(!circuit->force_true(gate))
-	goto unsat_exit;
-    }
-  while(!circuit->assigned_to_false.empty())
-    {
-      Gate *gate = circuit->assigned_to_false.front();
-      circuit->assigned_to_false.pop_front();
-      if(!circuit->force_false(gate))
-	goto unsat_exit;
-    }
-
-  /*
    * Remove all gate names beginning with the underscore character _
    */
   circuit->remove_underscore_names();

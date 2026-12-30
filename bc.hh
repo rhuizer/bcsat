@@ -510,6 +510,7 @@ public:
 
 
 private:
+  bool apply_assignments();
   void release_gate(Gate* const gate);
   void install_gate(Gate* const gate);
 
