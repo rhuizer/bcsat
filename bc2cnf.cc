@@ -273,7 +273,8 @@ main(const int argc, const char** argv)
           /* NOT-less translation */
           assert(!gate->determined);
           assert(gate->children->child->type != Gate::tNOT);
-          gate->temp = -1;
+          /* Keep relevant NOTs in the name table without a CNF variable. */
+          gate->temp = 0;
         }
         else {
           gate->temp = ++gate_num;
@@ -324,7 +325,7 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
   for(Gate* gate = circuit->first_gate; gate; gate = gate->next)
     {
       assert(gate->temp <= max_var_num);
-      if(gate->temp <= 0)
+      if(gate->temp == -1)
 	continue;
       if(opt_cnf_polarity && gate->type != Gate::tVAR)
 	continue;
@@ -365,11 +366,11 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
     for(Gate* gate = circuit->first_gate; gate; gate = gate->next)
       {
 	DEBUG_ASSERT(gate->temp == -1 or
+		     (gate->temp == 0 and opt_cnf_notless and
+		      gate->type == Gate::tNOT) or
 		     (0 < gate->temp and gate->temp <= max_var_num));
-        if(gate->temp == -1) {
-          /* Not relevant */
+        if(gate->temp <= 0)
           continue;
-        }
         /*
          * Translation clauses
          */
@@ -423,10 +424,8 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
     unsigned int nof_cnf_clauses_printed = 0;
     for(Gate *gate = circuit->first_gate; gate; gate = gate->next)
       {
-        if(gate->temp == -1) {
-          /* Not relevant */
+        if(gate->temp <= 0)
           continue;
-        }
 	assert(gate->temp > 0 && gate->temp <= max_var_num);
         /*
          * Get clauses
