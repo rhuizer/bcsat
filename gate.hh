@@ -54,6 +54,7 @@ private:
    */
   bool is_commutative() const {return(type != tITE); }
 
+  bool evaluate_from_children(unsigned int nof_true_children);
   void count_child_info(unsigned int& nof_true,
 			unsigned int& nof_false,
 			unsigned int& nof_undet) const;
@@ -233,8 +234,7 @@ public:
 
 
   /**
-   * Evaluate the value of the gate and,
-   * if necessary, recursively its children.
+   * Evaluate the gate and any undetermined children.
    * @return false if the value cannot be evaluated
    */
   bool evaluate();

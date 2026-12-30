@@ -5023,23 +5023,42 @@ Gate::evaluate()
   if(determined)
     return true;
 
-  /*
-   * Evaluate all children
-   */
-  unsigned int nof_false_children = 0;
-  unsigned int nof_true_children = 0;
-  for(const ChildAssoc* ca = children; ca; ca = ca->next_child)
-    {
-      Gate* const child = ca->child;
-      if(!child->evaluate())
-	return false;
-      DEBUG_ASSERT(child->determined);
-      if(child->value)
-	nof_true_children++;
-      else
-	nof_false_children++;
+  /* Resume at the same edge after evaluating its child, keeping the
+   * count for earlier siblings without rescanning them. */
+  std::vector<std::pair<const ChildAssoc*, unsigned int>> path;
+  Gate* gate = this;
+  const ChildAssoc* edge = children;
+  unsigned int nof_true = 0;
+  for(;;) {
+    if(edge) {
+      if(edge->child->determined) {
+        if(edge->child->value)
+          nof_true++;
+        edge = edge->next_child;
+      } else {
+        path.emplace_back(edge, nof_true);
+        gate = edge->child;
+        edge = gate->children;
+        nof_true = 0;
+      }
+      continue;
     }
 
+    if(!gate->evaluate_from_children(nof_true))
+      return false;
+    if(path.empty())
+      return true;
+    edge = path.back().first;
+    nof_true = path.back().second;
+    path.pop_back();
+    gate = edge->parent;
+  }
+}
+
+bool
+Gate::evaluate_from_children(const unsigned int nof_true_children)
+{
+  const unsigned int nof_false_children = nof_children() - nof_true_children;
   switch(type) {
   case tVAR:
     /* Value cannot be evaluated! */
