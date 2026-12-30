@@ -60,3 +60,26 @@ include(operators.cmake)
 add_executable(parity_absorption parity_absorption.cc)
 target_link_libraries(parity_absorption PRIVATE bcsat)
 add_test(NAME simplify.parity_absorption COMMAND parity_absorption)
+
+add_executable(test_export export.cc)
+target_link_libraries(test_export PRIVATE bcsat)
+add_dependencies(test_export mappings edimacs2bc)
+add_test(NAME consistency.forced COMMAND test_export check)
+
+function(add_export_test name)
+  foreach(format IN ITEMS bc edimacs)
+    set(decode)
+    if(format STREQUAL edimacs)
+      set(decode "-DEDIMACS2BC=$<TARGET_FILE:edimacs2bc>")
+    endif()
+    add_test(NAME export.${name}.${format}
+      COMMAND "${CMAKE_COMMAND}"
+        "-DEXPORT=$<TARGET_FILE:test_export>"
+        "-DARGS=${format};${ARGN}" ${decode}
+        "-DBC2CNF=$<TARGET_FILE:bc2cnf>"
+        "-DCHECKER=$<TARGET_FILE:mappings>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/roundtrip.cmake")
+  endforeach()
+endfunction()
+
+add_export_test(forced)

@@ -778,6 +778,11 @@ BC::print(FILE * const fp)
   static char temp_name[32];
   unsigned int temp_counter = 1;
 
+  if(contradictory) {
+    fprintf(fp, "BC1.0\n_t1 := F;\nASSIGN _t1;\n");
+    return;
+  }
+
   /* Remove all names that start with the underscore */
   remove_underscore_names();
 
@@ -1419,7 +1424,7 @@ BC::to_edimacs(FILE *out, const bool notless, const bool do_simplify)
   /*
    * Normalize gates
    */
-  if(!edimacs_normalize())
+  if(contradictory or !edimacs_normalize())
     goto unsat_exit;
   
   
@@ -1629,6 +1634,9 @@ void BC::mir_compute_polarity_information()
  */
 bool BC::check_consistency()
 {
+  if(contradictory)
+    return false;
+
   for(Gate *gate = first_gate; gate; gate = gate->next) {
     if(!gate->check_consistency()) {
       /* Uncomment this to have more info on the inconsistency
