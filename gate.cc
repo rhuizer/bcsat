@@ -1256,6 +1256,9 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
 
       if(!remove_duplicate_and_g_not_g_children(bc, opts.remove_duplicate_children, opts.remove_g_not_g_children))
 	return false;
+      /* Cancelling pairs can leave a constant or a unary parity gate. */
+      if(nof_children() < 2)
+	add_in_pstack(bc);
       if(in_pstack)
 	return true;
       if(!(type == tODD or type == tEVEN))
