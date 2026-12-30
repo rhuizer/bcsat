@@ -810,7 +810,7 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
 
       if(opts.downward_bcp and determined and value == false) {
 	for(ChildAssoc* ci = children; ci; ) {
-	  Gate* const child = children->child;
+	  Gate* const child = ci->child;
 	  ChildAssoc* const next_ci = ci->next_child;
 	  if(child->determined) {
 	    if(child->value != false)
@@ -965,7 +965,7 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
 
       if(opts.downward_bcp and determined and value == true) {
 	for(ChildAssoc* ci = children; ci; ) {
-	  Gate* const child = children->child;
+	  Gate* const child = ci->child;
 	  ChildAssoc* const next_ci = ci->next_child;
 	  if(child->determined) {
 	    if(child->value != true)
