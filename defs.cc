@@ -87,12 +87,18 @@ open_output(FILE* const infile, const char* const outfilename)
   }
   if(!outfilename)
     return stdout;
-  /* A destination shared with stdout must retain its offset and append
-   * mode. Reuse the stream even if open created a separate file offset. */
+  /* Preserve the stream offset for descriptor paths, not for an ordinary
+   * output file that happens to be open on stdout as well. */
   if(fd != STDOUT_FILENO and fstat(STDOUT_FILENO, &stream) == 0 and
      same_file(output, stream)) {
-    fclose(fp);
-    return stdout;
+    struct stat target, device;
+    if(strcmp(outfilename, "/dev/stdout") == 0 or
+       strcmp(outfilename, "/dev/fd/1") == 0 or
+       (stat(outfilename, &target) == 0 and !same_file(target, output) and
+        stat("/dev/stdout", &device) == 0 and same_file(target, device))) {
+      fclose(fp);
+      return stdout;
+    }
   }
   if(ftruncate(fd, 0) != 0) {
     fclose(fp);
