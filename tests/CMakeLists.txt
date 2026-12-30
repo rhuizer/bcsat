@@ -120,6 +120,16 @@ add_test(NAME edimacs.structure
     "-DCHECKER=$<TARGET_FILE:mappings>"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/edimacs.cmake")
 
+# The negated impossible ATLEAST is true for both values of its input.
+add_test(NAME edimacs.atleast_free
+  COMMAND "${CMAKE_COMMAND}"
+    "-DEXPORT=$<TARGET_FILE:edimacs2bc>"
+    "-DARGS=${CMAKE_CURRENT_SOURCE_DIR}/circuits/atleast_free.edi"
+    "-DBC2CNF=$<TARGET_FILE:bc2cnf>"
+    "-DCHECKER=$<TARGET_FILE:mappings>"
+    "-DINPUTS=g1" "-DROWS=0;1"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/roundtrip.cmake")
+
 # Both a and b map to variable 1, which no gate needs to reference.
 add_test(NAME edimacs.shared_input
   COMMAND "${CMAKE_COMMAND}"

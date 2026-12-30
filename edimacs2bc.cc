@@ -135,6 +135,11 @@ struct EdimacsGate {
   int type;
   int bound;
   vector<int> literals;
+
+  bool impossible_atleast() const
+  {
+    return type == 13 and static_cast<size_t>(bound) > literals.size() - 1;
+  }
 };
 
 static bool acyclic(const vector<EdimacsGate>& gates,
@@ -283,6 +288,11 @@ int main(const int argc, const char **argv)
          (type == 12 and IOs.size() != 4)) {
         fprintf(stderr, "Error at line %u: invalid gate arity\n", line_num);
         return 1;
+      }
+      /* Folding this gate may remove the only uses of an input. */
+      if(gates.back().impossible_atleast()) {
+        for(size_t i = 1; i < IOs.size(); ++i)
+          unmentioned.insert(abs(IOs[i]));
       }
       const int output = abs(IOs.front());
       if(!definitions.emplace(output, gates.size() - 1).second) {
@@ -471,7 +481,7 @@ int main(const int argc, const char **argv)
 	  {
 	    /* ATLEAST */
 	    const size_t arity = IOs.size() - 1;
-	    if(arity == 0 or static_cast<size_t>(bound) > arity) {
+	    if(arity == 0 or gate.impossible_atleast()) {
 	      const bool value = (bound == 0) == (IOs[0] > 0);
 	      fprintf(outfile, "g%d := %s;\n", abs(IOs[0]), value?"T":"F");
 	      continue;
