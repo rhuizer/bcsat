@@ -2286,6 +2286,7 @@ Gate::remove_cardinality_g_not_g(BC *bc)
       ca->child->children->child->temp = 0;
   }
 
+  bool exceeded = false;
   for(ChildAssoc *ca = children; ca; ) {
     Gate *child = ca->child;
     if(child->temp == 2) {
@@ -2309,11 +2310,8 @@ Gate::remove_cardinality_g_not_g(BC *bc)
       delete ca;
       ca = next_ca;
       if(tmax == 0) {
-	if(determined and value != false)
-	  return false;
-	transform_into_constant(bc, false);
-	add_parents_in_pstack(bc);
-	return true;
+	exceeded = true;
+	break;
       }
       tmin = (tmin == 0)?0:tmin - 1;
       tmax = tmax - 1;
@@ -2346,11 +2344,8 @@ Gate::remove_cardinality_g_not_g(BC *bc)
 	if(!child->parents)
 	  child->add_in_pstack(bc);
 	if(tmax == 0) {
-	  if(determined and value != false)
-	    return false;
-	  transform_into_constant(bc, false);
-	  add_parents_in_pstack(bc);
-	  return true;
+	  exceeded = true;
+	  break;
 	}
 	tmin = (tmin == 0)?0:tmin - 1;
 	tmax = tmax - 1;
@@ -2373,6 +2368,13 @@ Gate::remove_cardinality_g_not_g(BC *bc)
     assert(g->temp == 0);
 #endif
 
+  /* Folding the gate removes the edges needed to clear the marks. */
+  if(exceeded) {
+    if(determined and value != false)
+      return false;
+    transform_into_constant(bc, false);
+    add_parents_in_pstack(bc);
+  }
   return true;
 }
 

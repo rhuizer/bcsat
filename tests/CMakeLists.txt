@@ -48,6 +48,11 @@ add_mapping_test(nested "a b c d" 0001 0010 0100 1011 1101 1110)
 add_mapping_test(shared_positive "a b c d" 0001 0011 1110 1111)
 add_mapping_test(shared_negative "a b c d" 0000 0001 1100 1110)
 
+# Both orders of complement cancellation make d false. Its mark on x
+# must not count towards the separate constraint on y and !y.
+add_mapping_test(cardinality_marks "x y" 11)
+add_mapping_test(cardinality_marks_reversed "x y" 11)
+
 add_mapping_test(parity "a b c d" 0001 0110 1010 1011 1100 1101 XCNF)
 
 include(operators.cmake)

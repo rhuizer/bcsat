@@ -1,0 +1,4 @@
+BC1.1
+q := x & y;
+d := [0,1](x,y,!y,y,!y);
+ASSIGN [1,1](y,!y), AND(q);
