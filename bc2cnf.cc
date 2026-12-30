@@ -163,13 +163,12 @@ main(const int argc, const char** argv)
   if(circuit == 0)
     exit(1);
 
-  if(outfilename) {
-    outfile = open_output(infile, outfilename);
-    if(!outfile) {
-      fprintf(stderr, "cannot open `%s' for output\n", outfilename);
-      delete circuit;
-      return 1;
-    }
+  outfile = open_output(infile, outfilename);
+  if(!outfile) {
+    fprintf(stderr, "cannot open `%s' for output\n",
+            outfilename ? outfilename : "stdout");
+    delete circuit;
+    return 1;
   }
   if(infilename)
     fclose(infile);

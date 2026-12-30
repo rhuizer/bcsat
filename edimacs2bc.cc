@@ -172,7 +172,8 @@ int main(const int argc, const char **argv)
   
   outfile = open_output(infile, outfilename);
   if(!outfile) {
-    fprintf(stderr, "cannot open `%s' for output\n", outfilename);
+    fprintf(stderr, "cannot open `%s' for output\n",
+            outfilename ? outfilename : "stdout");
     return 1;
   }
 

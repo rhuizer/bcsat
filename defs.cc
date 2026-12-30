@@ -61,15 +61,13 @@ same_file(const struct stat& a, const struct stat& b)
 FILE*
 open_output(FILE* const infile, const char* const outfilename)
 {
-  if(!outfilename)
-    return stdout;
-
   /* Check the opened files before truncating, including hard links. */
-  const int fd = open(outfilename, O_WRONLY | O_CREAT, 0666);
+  const int fd = outfilename ? open(outfilename, O_WRONLY | O_CREAT, 0666)
+                             : STDOUT_FILENO;
   if(fd < 0)
     return 0;
 
-  FILE* const fp = fdopen(fd, "w");
+  FILE* const fp = outfilename ? fdopen(fd, "w") : stdout;
   if(!fp) {
     close(fd);
     return 0;
@@ -87,6 +85,8 @@ open_output(FILE* const infile, const char* const outfilename)
     fclose(fp);
     return 0;
   }
+  if(!outfilename)
+    return stdout;
   /* A destination shared with stdout must retain its offset and append
    * mode. Reuse the stream even if open created a separate file offset. */
   if(fd != STDOUT_FILENO and fstat(STDOUT_FILENO, &stream) == 0 and
