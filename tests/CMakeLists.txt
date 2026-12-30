@@ -99,6 +99,7 @@ add_export_test(simplify_conflict "" ACTION conflict)
 add_export_test(unsatisfiable "")
 add_export_test(assign_conflict "")
 add_export_test(assign_false "g1" 0)
+add_export_test(assign_true "g1" 1 ACTION mir)
 
 add_executable(downward_bcp downward_bcp.cc)
 target_link_libraries(downward_bcp PRIVATE bcsat)

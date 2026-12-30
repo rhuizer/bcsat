@@ -1611,6 +1611,8 @@ BC::print_input_gate_names(FILE * const fp, const char *separator)
 void BC::mir()
 {
   mir_compute_polarity_information();
+  if(contradictory)
+    return;
 
   for(Gate *gate = first_gate; gate; gate = gate->next)
     {
@@ -1644,6 +1646,9 @@ void BC::mir_compute_polarity_information()
       gate->mir_pos = false;
       gate->mir_neg = false;
     }
+
+  if(!apply_assignments())
+    return;
 
   /* Compute polarity information */
   for(Gate *gate = first_gate; gate; gate = gate->next)

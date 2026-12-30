@@ -17,6 +17,10 @@ int main(int argc, char** argv)
         if(circuit->simplify(opts) or !circuit->is_contradictory() or
            circuit->check_consistency() or circuit->simplify(opts))
           return 1;
+      } else if(action == "mir") {
+        circuit->mir();
+        if(!circuit->check_consistency())
+          return 1;
       } else
         return 1;
     }
