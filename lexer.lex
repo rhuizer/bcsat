@@ -45,8 +45,11 @@ EOL	\r?\n
 "F"		return(FALSE);
 [a-zA-Z_][a-zA-Z0-9_\.\']* {bcp_lval.charptr = strdup(bcp_text); return(ID); }
 \"[^\"\r\n\x00]+\"	{bcp_lval.charptr = strdup(bcp_text); return(ID); }
-[1-9][0-9]*	{bcp_lval.intval = atoi(bcp_text); return(NUM); }
-0		{bcp_lval.intval = 0; return(NUM); }
+0|[1-9]{DIGIT}* {
+  if(!parse_unsigned(bcp_text, bcp_lval.intval))
+    bcp_error2("threshold bound out of range");
+  return(NUM);
+}
 .		bcp_error2("illegal character '%c'", bcp_text[0]);
 %%
 

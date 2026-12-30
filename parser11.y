@@ -36,7 +36,7 @@ static void add_gate_definition(char *, Gate *);
 
 %union {
   char *charptr;
-  int intval;
+  unsigned int intval;
   Gate *gate;
   std::list<Gate*>* list;
 }

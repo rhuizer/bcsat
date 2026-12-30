@@ -15,6 +15,8 @@
  Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 
+#include <cerrno>
+#include <climits>
 #include <stdlib.h>
 #include <stdio.h>
 #include <assert.h>
@@ -45,6 +47,21 @@ void internal_error(const char * fmt, ...)
   fprintf(stderr, "\nAborting!\n");
   va_end(ap);
   exit(1);
+}
+
+bool parse_unsigned(const char* text, unsigned int& value)
+{
+  if(*text < '0' or *text > '9')
+    return false;
+
+  char* end;
+  errno = 0;
+  const unsigned long n = strtoul(text, &end, 10);
+  if(errno == ERANGE or n > UINT_MAX or *end != '\0')
+    return false;
+
+  value = static_cast<unsigned int>(n);
+  return true;
 }
 
 unsigned int my_log2(unsigned int n)

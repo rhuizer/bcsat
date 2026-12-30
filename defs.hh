@@ -42,6 +42,7 @@ void internal_error(const char * fmt, ...);
 #define DEBUG_ASSERT(a)
 #endif
 
+extern bool parse_unsigned(const char* text, unsigned int& value);
 extern unsigned int my_log2(unsigned int);
 
 extern unsigned int *my_perm(const unsigned int n, const unsigned int seed);
