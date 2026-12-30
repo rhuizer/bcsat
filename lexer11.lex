@@ -45,7 +45,7 @@ EOL	[\r\n]
 "T"		return(TRUE);
 "F"		return(FALSE);
 [a-zA-Z_][a-zA-Z0-9_\.\']* {bcp11_lval.charptr = strdup(bcp11_text); return(ID); }
-\"[^\"]+\"	{bcp11_lval.charptr = strdup(bcp11_text); return(ID); }
+\"[^\"\r\n\x00]+\"	{bcp11_lval.charptr = strdup(bcp11_text); return(ID); }
 [1-9][0-9]*	{bcp11_lval.intval = atoi(bcp11_text); return(NUM); }
 0		{bcp11_lval.intval = 0; return(NUM); }
 .		bcp11_error2("illegal character '%c'", bcp11_text[0]);
