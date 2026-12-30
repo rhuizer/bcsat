@@ -108,6 +108,10 @@ add_executable(unary_equiv unary_equiv.cc)
 target_link_libraries(unary_equiv PRIVATE bcsat)
 add_test(NAME consistency.unary_equiv COMMAND unary_equiv)
 
+add_executable(ref_polarity ref_polarity.cc)
+target_link_libraries(ref_polarity PRIVATE bcsat)
+add_test(NAME polarity.ref COMMAND ref_polarity)
+
 add_test(NAME edimacs.structure
   COMMAND "${CMAKE_COMMAND}"
     "-DEDIMACS2BC=$<TARGET_FILE:edimacs2bc>"

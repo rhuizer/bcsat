@@ -4818,6 +4818,10 @@ Gate::is_justified()
     case tVAR:
       return true;
       
+    case tREF:
+      DEBUG_ASSERT(nof_children() == 1);
+      return value ? nof_true == 1 : nof_false == 1;
+
     case tNOT:
       DEBUG_ASSERT(!(nof_true > 0 and value == true));
       DEBUG_ASSERT(!(nof_false > 0 and value == false));
@@ -4978,6 +4982,7 @@ void Gate::mir_propagate_polarity(bool polarity)
     case tNOT:
       child_polarity = !positive;
       break;
+    case tREF:
     case tOR:
     case tAND:
     case tATLEAST:
