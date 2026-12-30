@@ -183,6 +183,8 @@ int main(int argc, const char **argv)
    * Set flags for simplifications
    */
   circuit->preserve_all_solutions = opt_preserve_all_solutions;
+  if(opt_preserve_all_solutions)
+    circuit->may_transform_input_gates = false;
 
   /*
    * Simplify or at least share structure
@@ -240,7 +242,7 @@ int main(int argc, const char **argv)
     circuit->reset_temp_fields(-1);
     for(Gate* gate = circuit->first_gate; gate; gate = gate->next)
       {
-	if(opt_perform_coi == false ||
+	if(opt_preserve_all_solutions || !opt_perform_coi ||
 	   (gate->determined && !gate->is_justified()))
 	  gate->mark_coi(nof_relevant_gates);
       }
@@ -357,23 +359,7 @@ int main(int argc, const char **argv)
    * Build output gate
    */
   {
-    for(std::vector<Gate* >::const_reverse_iterator gi = ordering->rbegin();
-	gi != ordering->rend();
-	gi++)
-      {
-	Gate * const gate = *gi;
-	if(gate->temp == -1) {
-	  /* Not relevant */
-	  continue;
-	}
-	if(!gate->determined || gate->value == true)
-	  continue;
-	fprintf(outfile, "n_%u = NOT(", gate->index);
-	gate->write_iscas89_name(outfile);
-	fprintf(outfile, ")\n");
-      }
-    const char *sep = "";
-    fprintf(outfile, "out = AND(");
+    bool constrained = false;
     for(std::vector<Gate* >::const_reverse_iterator gi = ordering->rbegin();
 	gi != ordering->rend();
 	gi++)
@@ -385,14 +371,44 @@ int main(int argc, const char **argv)
 	}
 	if(!gate->determined)
 	  continue;
-	fprintf(outfile, "%s", sep);
-	sep = ",";
+	constrained = true;
 	if(gate->value)
-	  gate->write_iscas89_name(outfile);
-	else
-	  fprintf(outfile, "n_%u", gate->index);
+	  continue;
+	fprintf(outfile, "n_%u = NOT(", gate->index);
+	gate->write_iscas89_name(outfile);
+	fprintf(outfile, ")\n");
       }
-    fprintf(outfile, ")\n");
+    if(opt_preserve_all_solutions && !constrained) {
+      /* Keep free inputs free without emitting an empty AND. */
+      const Gate* const input = ordering->back();
+      fprintf(outfile, "n_%u = NOT(", input->index);
+      input->write_iscas89_name(outfile);
+      fprintf(outfile, ")\nout = OR(");
+      input->write_iscas89_name(outfile);
+      fprintf(outfile, ",n_%u)\n", input->index);
+    } else {
+      const char *sep = "";
+      fprintf(outfile, "out = AND(");
+      for(std::vector<Gate* >::const_reverse_iterator gi = ordering->rbegin();
+	  gi != ordering->rend();
+	  gi++)
+	{
+	  Gate * const gate = *gi;
+	  if(gate->temp == -1) {
+	    /* Not relevant */
+	    continue;
+	  }
+	  if(!gate->determined)
+	    continue;
+	  fprintf(outfile, "%s", sep);
+	  sep = ",";
+	  if(gate->value)
+	    gate->write_iscas89_name(outfile);
+	  else
+	    fprintf(outfile, "n_%u", gate->index);
+	}
+      fprintf(outfile, ")\n");
+    }
   }
   fprintf(outfile, "#@ out\n");
 
