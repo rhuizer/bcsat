@@ -2903,84 +2903,56 @@ Gate::cnf_normalize(BC* const bc)
       for(ChildAssoc *ca = children; ca; ca = ca->next_child)
 	childs.push_back(ca->child);
       
-      Gate ***array = (Gate***)malloc(sizeof(Gate**) * (tmin + 1));
-      for(unsigned int i = 0; i <= tmin; i++) {
-	array[i] = (Gate**)malloc(sizeof(Gate*) * (childs.size()+1));
-	for(unsigned int j = 0; j <= childs.size(); j++) {
-	  array[i][j] = new Gate(tUNDEF);
-	  array[i][j]->temp = 0;
-	}
-      }
-      
-      delete array[tmin][childs.size()];
-      array[tmin][childs.size()] = this;
+      /* From (tmin,n), the recurrence decreases j alone or both i and j.
+       * Only 0 <= j-i <= n-tmin is reachable. Store each row by j-i. */
+      const size_t width = childs.size() - tmin + 1;
+      std::vector<Gate*> states(tmin * width);
+      for(size_t k = 0; k + 1 < states.size(); k++)
+        states[k] = new Gate(tUNDEF);
+      states.back() = this;
       remove_all_children();
-      array[tmin][childs.size()]->temp = 0;
-      
+      temp = 0;
+
       std::list<mypair> todo;
       todo.push_front(mypair(tmin,childs.size()));
       while(!todo.empty()) {
-	mypair pair = todo.front();
-	todo.pop_front();
-	unsigned int i = pair.i;
-	unsigned int j = pair.j;
-	DEBUG_ASSERT(i > 0);
-	DEBUG_ASSERT(i <= tmin);
-	DEBUG_ASSERT(j <= childs.size());
-	DEBUG_ASSERT(j >= i);
-	if(array[i][j]->temp != 0)
-	  continue;
-	array[i][j]->temp = 1;
-	if(array[i][j] != this) {
-	  bc->install_gate(array[i][j]);
-	  array[i][j]->add_in_pstack(bc);
-	}
-	if(i == j) {
-	  if(i == 1) {
-	    array[i][j]->type = tREF;
-	    array[i][j]->remove_all_children();
-	    array[i][j]->add_child(childs[j-1]);
-	    continue;
-	  }
-	  array[i][j]->type = tAND;
-	  array[i][j]->remove_all_children();
-	  array[i][j]->add_child(childs[j-1]);
-	  array[i][j]->add_child(array[i-1][j-1]);
-	  todo.push_front(mypair(i-1,j-1));
-	  continue;
-	}
-	if(i == 1) {
-	  array[i][j]->type = tOR;
-	  array[i][j]->remove_all_children();
-	  array[i][j]->add_child(childs[j-1]);
-	  array[i][j]->add_child(array[i][j-1]);
-	  todo.push_front(mypair(i,j-1));
-	  continue;
-	}
-	Gate *new_gate = new Gate(tAND,childs[j-1],array[i-1][j-1]);
-	todo.push_front(mypair(i-1,j-1));
-	bc->install_gate(new_gate);
-	new_gate->add_in_pstack(bc);
-	array[i][j]->type = tOR;
-	array[i][j]->remove_all_children();
-	array[i][j]->add_child(new_gate);
-	array[i][j]->add_child(array[i][j-1]);
-	todo.push_front(mypair(i,j-1));
+        const mypair pair = todo.front();
+        todo.pop_front();
+        const unsigned int i = pair.i;
+        const unsigned int j = pair.j;
+        DEBUG_ASSERT(i > 0 and i <= tmin);
+        DEBUG_ASSERT(j >= i and j - i < width);
+        const size_t pos = (i - 1) * width + (j - i);
+        Gate* const gate = states[pos];
+        if(gate->temp != 0)
+          continue;
+        gate->temp = 1;
+        if(gate != this) {
+          bc->install_gate(gate);
+          gate->add_in_pstack(bc);
+        }
+        if(i == j) {
+          gate->type = i == 1 ? tREF : tAND;
+          gate->add_child(childs[j-1]);
+          if(i > 1) {
+            gate->add_child(states[pos-width]);
+            todo.push_front(mypair(i-1,j-1));
+          }
+          continue;
+        }
+        Gate* term = childs[j-1];
+        if(i > 1) {
+          term = new Gate(tAND,term,states[pos-width]);
+          todo.push_front(mypair(i-1,j-1));
+          bc->install_gate(term);
+          term->add_in_pstack(bc);
+        }
+        gate->type = tOR;
+        gate->add_child(term);
+        gate->add_child(states[pos-1]);
+        todo.push_front(mypair(i,j-1));
       }
-      
-      for(unsigned int i = 0; i <= tmin; i++) {
-	for(unsigned int j = 0; j <= childs.size(); j++) {
-	  if(array[i][j]->type == tUNDEF) {
-	    DEBUG_ASSERT(array[i][j]->temp == 0);
-	    delete array[i][j];
-	  } else {
-	    DEBUG_ASSERT(array[i][j]->temp != 0);
-	  }
-	}
-	free(array[i]);
-      }
-      free(array);
-      
+
       return true;
 #else      
       /* A simpler rewriting of ATLEASTs */
