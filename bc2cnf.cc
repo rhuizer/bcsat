@@ -528,9 +528,7 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
     verbose_print("Done\n");
   }
   
-  /* Clean'n'exit */
-  delete circuit; circuit = 0;
-  return 0;
+  goto done;
 
  sat_exit:
   verbose_print("The circuit was found satisfiable, constructing a truth assignment... ");
@@ -588,10 +586,7 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
   }
   verbose_print("Done\n");
 
-  /* Clean'n'exit */
-  delete circuit; circuit = 0;
-  return 0;
-
+  goto done;
 
  unsat_exit:
   verbose_print("The circuit was found unsatisfiable, printing a dummy unsatisfiable cnf\n");
@@ -604,7 +599,13 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
   fprintf(outfile, "1 0\n");
   fprintf(outfile, "-1 0\n");
 
-  /* Clean'n'exit */
-  delete circuit; circuit = 0;
+ done:
+  delete circuit;
+  const bool write_error = ferror(outfile);
+  if(fclose(outfile) != 0 or write_error) {
+    fprintf(stderr, "cannot write to `%s'\n",
+            outfilename ? outfilename : "stdout");
+    return 1;
+  }
   return 0;
 }
