@@ -155,6 +155,7 @@ main(const int argc, const char** argv)
 
   parse_options(argc, argv);
   verbstr = outfile == stdout ? stderr : stdout;
+  const char* const format = opt_output_xcnf ? "xcnf" : "cnf";
   
   verbose_print("Parsing from %s\n", infilename?infilename:"stdin");
 
@@ -437,10 +438,7 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
     /*
      * Print DIMACS header
      */
-    if(opt_output_xcnf)
-      fprintf(outfile, "p xcnf %d %u\n", max_var_num, nof_cnf_clauses);
-    else
-      fprintf(outfile, "p cnf %d %u\n", max_var_num, nof_cnf_clauses);
+    fprintf(outfile, "p %s %d %u\n", format, max_var_num, nof_cnf_clauses);
 
     /*
      * Actually print the clauses
@@ -581,7 +579,7 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
         assert(gate->determined);
         print_mapping(gate, gate->value ? true_literal : -true_literal, false);
       }
-    fprintf(outfile, "p %s 1 1\n", opt_output_xcnf ? "xcnf" : "cnf");
+    fprintf(outfile, "p %s 1 1\n", format);
     fprintf(outfile, "%d 0\n", true_literal);
   }
   verbose_print("Done\n");
@@ -598,7 +596,7 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
    * Print a small unsatisfiable CNF
    */
   fprintf(outfile, "c The instance was unsatisfiable\n");
-  fprintf(outfile, "p cnf 1 2\n");
+  fprintf(outfile, "p %s 1 2\n", format);
   fprintf(outfile, "1 0\n");
   fprintf(outfile, "-1 0\n");
 
