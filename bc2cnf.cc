@@ -197,6 +197,15 @@ main(const int argc, const char** argv)
 
   parse_options(argc, argv);
   verbstr = outfilename ? stdout : stderr;
+  if(outfilename and (verbose or opt_print_input_gates)) {
+    struct stat stream, target;
+    /* On macOS /dev/stdout names a descriptor node, not the pipe or
+     * regular file reported by fstat on the descriptor itself. */
+    if(stat(outfilename, &target) == 0 and
+       ((fstat(STDOUT_FILENO, &stream) == 0 and same_file(target, stream)) or
+        (stat("/dev/stdout", &stream) == 0 and same_file(target, stream))))
+      verbstr = stderr;
+  }
   const char* const format = opt_output_xcnf ? "xcnf" : "cnf";
   
   verbose_print("Parsing from %s\n", infilename?infilename:"stdin");
