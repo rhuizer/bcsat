@@ -7,7 +7,6 @@ function(add_mapping_case mode options circuit inputs)
       "-DBC2CNF=$<TARGET_FILE:bc2cnf>"
       "-DCHECKER=$<TARGET_FILE:mappings>"
       "-DCIRCUIT=${CMAKE_CURRENT_SOURCE_DIR}/circuits/${circuit}.bc"
-      "-DMODE=${mode}"
       "-DOPTIONS=${options}"
       "-DINPUTS=${inputs}"
       "-DROWS=${ARGN}"

@@ -788,7 +788,7 @@ BC::print(FILE * const fp)
       if(gate->temp > 0)
 	{
 	  /* A gate with no name, assign a temporary name */
-	  sprintf(temp_name, "_t%d", gate->temp);
+	  snprintf(temp_name, sizeof(temp_name), "_t%d", gate->temp);
 	  name = temp_name;
 	}
       else
