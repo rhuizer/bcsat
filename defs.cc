@@ -114,19 +114,28 @@ close_output(FILE* const outfile, const char* const outfilename)
 }
 
 FILE*
-output_diagnostics(const char* const outfilename)
+output_diagnostics(FILE* const infile, const char* const outfilename)
 {
-  if(!outfilename)
-    return stderr;
+  struct stat input, stream, target, device;
+  if(fstat(fileno(infile), &input) != 0)
+    return 0;
 
-  struct stat stream, target;
-  /* On macOS /dev/stdout names a descriptor node, not the pipe or
-   * regular file reported by fstat on the descriptor itself. */
-  if(stat(outfilename, &target) == 0 and
-     ((fstat(STDOUT_FILENO, &stream) == 0 and same_file(target, stream)) or
-      (stat("/dev/stdout", &stream) == 0 and same_file(target, stream))))
-    return stderr;
-  return stdout;
+  /* Logging starts before the parser reads the input. */
+  if(outfilename and fstat(STDOUT_FILENO, &stream) == 0 and
+     !(S_ISREG(input.st_mode) and same_file(input, stream))) {
+    /* On macOS /dev/stdout can name a descriptor node rather than
+     * the pipe or regular file reported by fstat. */
+    const bool to_stdout = stat(outfilename, &target) == 0 and
+      (same_file(target, stream) or
+       (stat("/dev/stdout", &device) == 0 and same_file(target, device)));
+    if(!to_stdout)
+      return stdout;
+  }
+
+  if(S_ISREG(input.st_mode) and fstat(STDERR_FILENO, &stream) == 0 and
+     same_file(input, stream))
+    return 0;
+  return stderr;
 }
 
 bool parse_unsigned(const char* text, unsigned int& value)

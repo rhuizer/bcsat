@@ -154,7 +154,9 @@ main(const int argc, const char** argv)
   int max_var_num;
 
   parse_options(argc, argv);
-  verbstr = output_diagnostics(outfilename);
+  verbstr = output_diagnostics(infile, outfilename);
+  if(!verbstr and (verbose or opt_print_input_gates))
+    return 1;
   const char* const format = opt_output_xcnf ? "xcnf" : "cnf";
   
   verbose_print("Parsing from %s\n", infilename?infilename:"stdin");

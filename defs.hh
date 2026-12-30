@@ -32,7 +32,7 @@ void verbose_print(const char * fmt, ...);
 
 FILE* open_output(FILE* infile, const char* outfilename);
 int close_output(FILE* outfile, const char* outfilename);
-FILE* output_diagnostics(const char* outfilename);
+FILE* output_diagnostics(FILE* infile, const char* outfilename);
 
 void internal_error(const char * fmt, ...);
 
