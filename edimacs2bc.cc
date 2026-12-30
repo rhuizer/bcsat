@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cctype>
+#include <climits>
 #include <vector>
 #include "defs.hh"
 
@@ -86,7 +87,7 @@ static void parse_options(const int argc, const char ** argv)
 }
 
 
-static int line_num = 1;
+static unsigned int line_num = 1;
 
 static int read_int(FILE * const fp)
 {
@@ -111,8 +112,13 @@ static int read_int(FILE * const fp)
     }
   while(isdigit(c))
     {
-      n = n * 10;
-      n = n + (c - '0');
+      /* Literal magnitudes must also fit in int after abs(). */
+      const int digit = c - '0';
+      if(n > (INT_MAX - digit) / 10) {
+        fprintf(stderr, "Error at line %u: integer out of range\n", line_num);
+        exit(1);
+      }
+      n = n * 10 + digit;
       c = getc(fp);
     }
   ungetc(c, fp);
@@ -123,7 +129,7 @@ static int read_int(FILE * const fp)
 
 int main(const int argc, const char **argv)
 {
-  unsigned int nof_vars = 0;
+  int nof_vars = 0;
   vector<int> parameters;
   vector<int> IOs;
 
@@ -151,17 +157,14 @@ int main(const int argc, const char **argv)
       if(c == 'p')
 	{
 	  /* Problem definition line */
-	  if(nof_vars > 0)
+	  char format[7];
+	  if(fscanf(infile, "%6s", format) != 1 or strcmp(format, "noncnf"))
 	    {
 	      fprintf(stderr, "Error at line %u\n", line_num);
 	      exit(1);
 	    }
-	  if(fscanf(infile, " noncnf %u\n", &nof_vars) != 1)
-	    {
-	      fprintf(stderr, "Error at line %u\n", line_num);
-	      exit(1);
-	    }
-	  if(nof_vars == 0)
+	  nof_vars = read_int(infile);
+	  if(nof_vars <= 0)
 	    {
 	      fprintf(stderr, "Error at line %u\n", line_num);
 	      exit(1);
@@ -449,7 +452,7 @@ int main(const int argc, const char **argv)
     }
 
 
-  fprintf(outfile, "ASSIGN g%u;\n", nof_vars);
+  fprintf(outfile, "ASSIGN g%d;\n", nof_vars);
 
   if(infilename) fclose(infile);
 
