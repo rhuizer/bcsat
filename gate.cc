@@ -3567,54 +3567,56 @@ Gate::comp(const Gate* const other) const
 }
 
 
-/*
- * Requires that the gates are uniquely numbered (from 0 to N-1) in temp fields
- */
-bool Gate::share(BC * const bc,
-		 GateHash * const ht,
-		 Gate ** const cache)
+bool Gate::share(BC* const bc, GateHash* const ht, Gate** const cache)
 {
-  if(type == tDELETED)
+  if(type == tDELETED or type == tVAR or cache[index])
     return true;
-  if(type == tVAR)
-    return true;
-  if(cache[index])
-    return true;
-  /*
-  if(ht->is_in(this))
-    return true;
-  */
 
-  for(const ChildAssoc *ca = children; ca; ca = ca->next_child)
-    if(!ca->child->share(bc, ht, cache))
-      return false;
-
-  /*
-   * Sort the child pointers of commutative gate types
-   */
-  if(is_commutative())
-    sort_children();
-
-  Gate *existing_gate = ht->test_and_set(this);
-  cache[index] = existing_gate;
-  if(existing_gate != this) {
-    /* check the consistency of values */
-    if(determined) {
-      if(existing_gate->determined) {
-	if(value != existing_gate->value)
-	  return false;
-      } else {
-	existing_gate->determined = true;
-	existing_gate->value = value;
+  /* Visit children in the original depth-first order. Merging a child
+   * redirects its incoming edge but leaves the edge itself in place. */
+  std::vector<const ChildAssoc*> path;
+  Gate* gate = this;
+  const ChildAssoc* edge = children;
+  for(;;) {
+    if(edge) {
+      Gate* const child = edge->child;
+      if(child->type == tDELETED or child->type == tVAR or
+         cache[child->index]) {
+        edge = edge->next_child;
+        continue;
       }
+      path.push_back(edge);
+      gate = child;
+      edge = gate->children;
+      continue;
     }
-    remove_all_children();
-    while(parents) parents->change_child(existing_gate);
-    while(handles) handles->change_gate(existing_gate);
-    type = tDELETED;
-    bc->changed = true;
+
+    gate->sort_children();
+    Gate* const existing = ht->test_and_set(gate);
+    cache[gate->index] = existing;
+    if(existing != gate) {
+      if(gate->determined) {
+        if(existing->determined and gate->value != existing->value)
+          return false;
+        existing->determined = true;
+        existing->value = gate->value;
+      }
+      gate->remove_all_children();
+      while(gate->parents)
+        gate->parents->change_child(existing);
+      while(gate->handles)
+        gate->handles->change_gate(existing);
+      gate->type = tDELETED;
+      bc->changed = true;
+    }
+
+    if(path.empty())
+      return true;
+    edge = path.back();
+    path.pop_back();
+    gate = edge->parent;
+    edge = edge->next_child;
   }
-  return true;
 }
 
 
