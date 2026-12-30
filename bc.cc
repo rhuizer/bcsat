@@ -1922,8 +1922,8 @@ BC::add_true_gate_counter(const std::list<Gate *>* const gates)
 	  sums_in_current_level->pop_front();
 	  std::list<Gate *> *sum = add_unsigned_adder(sum1, sum2);
 	  sums_in_next_level->push_back(sum);
-	  free(sum1);
-	  free(sum2);
+	  delete sum1;
+	  delete sum2;
 	}
       std::list<std::list<Gate *> *> *tmp = sums_in_current_level;
       sums_in_current_level = sums_in_next_level;
