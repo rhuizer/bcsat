@@ -3104,64 +3104,9 @@ Gate::edimacs_normalize(BC* const bc)
     }
 
   case tREF:
-    {
-      /*
-       * Remove REFs
-       */
-      DEBUG_ASSERT(nof_children() == 1);
-      Gate * const child = first_child();
-      DEBUG_ASSERT(child != this);
-      if(determined) {
-	if(child->determined && value != child->value)
-	  return false;
-	child->determined = true;
-	child->value = value;
-	child->add_in_pstack(bc);
-      }
-      /* Redirect parents and handles to the chiild */
-      while(parents) parents->change_child(child);
-      while(handles) handles->change_gate(child);
-      /* Mark this gate deleted */
-      remove_all_children();
-      type = tDELETED;
-      return true;
-    }
-
   case tNOT:
-    {
-      DEBUG_ASSERT(nof_children() == 1);
-      Gate * const child = first_child();
-      /*
-       * The value of a determined NOT-gate must be propagated downwards!
-       * Otherwise the NOT-less translation may fail...
-       */
-      if(determined) {
-	if(child->determined && child->value == value)
-	  return false;
-	child->determined = true;
-	child->value = !value;
-	child->add_in_pstack(bc);
-	transform_into_constant(bc, value);
-	return true;
-      }
-      /*
-       * Double negations must be eliminated in order to the NOT-less
-       * translation to work properly
-       */
-      DEBUG_ASSERT(!determined);
-      if(child->type == tNOT) {
-	/* g := NOT(NOT(h))  --> g := h */
-	DEBUG_ASSERT(child->nof_children() == 1);
-	Gate* const grandchild = child->first_child();
-	DEBUG_ASSERT(grandchild != this);
-	while(parents) parents->change_child(grandchild);
-	while(handles) handles->change_gate(grandchild);
-	remove_all_children();
-	type = tDELETED;
-	return true;
-      }
-      return true;
-    }
+    /* Both formats must revisit parents when a rewrite exposes a NOT. */
+    return cnf_normalize(bc);
 
   case tOR:
   case tAND:
