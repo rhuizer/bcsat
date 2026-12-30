@@ -19,6 +19,9 @@
 #include <cstring>
 #include <cctype>
 #include <climits>
+#include <set>
+#include <sstream>
+#include <string>
 #include <unordered_map>
 #include <vector>
 #include "defs.hh"
@@ -167,6 +170,7 @@ int main(const int argc, const char **argv)
 {
   vector<EdimacsGate> gates;
   unordered_map<int, size_t> definitions;
+  set<int> unmentioned;
   int nof_vars = 0;
 
   if(stderr_aliases_input(argc, argv))
@@ -186,9 +190,20 @@ int main(const int argc, const char **argv)
 
       if(c == 'c')
 	{
-	  /* Comment line */
-	  while(c != '\n' && c != EOF)
-	    c = getc(infile);
+	  /* A bc2edimacs mapping may be the only mention of a free input.
+	   * Look for the suffix since quoted names can contain spaces. */
+	  string comment;
+	  while((c = getc(infile)) != '\n' and c != EOF)
+	    comment += static_cast<char>(c);
+	  const size_t arrow = comment.rfind(" <-> ");
+	  if(arrow != string::npos) {
+	    istringstream fields(comment.substr(arrow + 5));
+	    int literal;
+	    char extra;
+	    if(fields >> literal and !(fields >> extra) and
+	       literal != 0 and literal != INT_MIN)
+	      unmentioned.insert(abs(literal));
+	  }
 	  if(c == '\n') line_num++;
 	  continue;
 	}
@@ -304,6 +319,7 @@ int main(const int argc, const char **argv)
       const int type = gate.type;
       const int bound = gate.bound;
       const vector<int>& IOs = gate.literals;
+      unmentioned.erase(abs(IOs[0]));
 
       /* BC1.0 requires nonempty operand lists. ATLEAST also handles
        * impossible bounds in its own case below. */
@@ -458,7 +474,7 @@ int main(const int argc, const char **argv)
 	    if(arity == 0 or static_cast<size_t>(bound) > arity) {
 	      const bool value = (bound == 0) == (IOs[0] > 0);
 	      fprintf(outfile, "g%d := %s;\n", abs(IOs[0]), value?"T":"F");
-	      break;
+	      continue;
 	    }
 	    fprintf(outfile, "g%d := %s[%d,%zu](",
 		    abs(IOs[0]), (IOs[0]>0)?"":"~",
@@ -503,9 +519,15 @@ int main(const int argc, const char **argv)
 	    break;
 	  }
 	}
+
+      for(size_t i = 1; i < IOs.size(); ++i)
+        unmentioned.erase(abs(IOs[i]));
     }
 
-
+  /* BC1.0 infers referenced inputs, but not isolated ones. */
+  for(int input : unmentioned)
+    if(input < nof_vars)
+      fprintf(outfile, "g%d;\n", input);
   fprintf(outfile, "ASSIGN g%d;\n", nof_vars);
 
   if(infilename) fclose(infile);

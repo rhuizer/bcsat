@@ -106,3 +106,14 @@ add_test(NAME edimacs.structure
     "-DBC2CNF=$<TARGET_FILE:bc2cnf>"
     "-DCHECKER=$<TARGET_FILE:mappings>"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/edimacs.cmake")
+
+# Both a and b map to variable 1, which no gate needs to reference.
+add_test(NAME edimacs.shared_input
+  COMMAND "${CMAKE_COMMAND}"
+    "-DEXPORT=$<TARGET_FILE:bc2edimacs>"
+    "-DARGS=-all;${CMAKE_CURRENT_SOURCE_DIR}/circuits/shared_input.bc"
+    "-DEDIMACS2BC=$<TARGET_FILE:edimacs2bc>"
+    "-DBC2CNF=$<TARGET_FILE:bc2cnf>"
+    "-DCHECKER=$<TARGET_FILE:mappings>"
+    "-DINPUTS=g1" "-DROWS=0;1"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/roundtrip.cmake")
