@@ -1,0 +1,3 @@
+BC1.1
+v := !x;
+ASSIGN [2,2](v,ITE(v,F,T),x);

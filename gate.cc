@@ -2330,6 +2330,9 @@ Gate::remove_cardinality_g_not_g(BC *bc)
 	 * [L,U](x,y,~x,z) to [L-1,U-1](y,z) */
 	child->temp = 0;
 	grandchild->temp = 0;
+	/* Cancelling !x with !!x also removes the mark source for x. */
+	if(grandchild->type == tNOT)
+	  grandchild->first_child()->temp = 0;
 	ChildAssoc *ca2 = children;
 	while(ca2 != ca) {
 	  if(ca2->child == grandchild) {

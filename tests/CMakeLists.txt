@@ -53,6 +53,12 @@ add_mapping_test(shared_negative "a b c d" 0000 0001 1100 1110)
 add_mapping_test(cardinality_marks "x y" 11)
 add_mapping_test(cardinality_marks_reversed "x y" 11)
 
+# Folding ITE(v,F,T) exposes a double negation until the next pass.
+add_mapping_test(cardinality_nested_marks "a b c x" 0101)
+add_mapping_test(cardinality_nested_one "x" 0)
+add_mapping_test(cardinality_nested_two "x" 1)
+add_mapping_test(cardinality_nested_unsat "x")
+
 add_mapping_test(parity "a b c d" 0001 0110 1010 1011 1100 1101 XCNF)
 
 include(operators.cmake)

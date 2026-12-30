@@ -1,0 +1,5 @@
+BC1.1
+p := a & x;
+q := b & x;
+v := !x;
+ASSIGN [1,1](v,ITE(v,F,T)), [0,1](a,b,c), AND(q);
