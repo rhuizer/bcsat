@@ -1,0 +1,4 @@
+BC1.0
+a;
+opposite := NOT(a);
+ASSIGN a, opposite;

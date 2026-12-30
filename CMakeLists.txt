@@ -50,3 +50,8 @@ set_target_properties(bcminisat2simp PROPERTIES
 	COMPILE_DEFINITIONS "BC_HAS_MINISAT;MINISAT220SIMP"
 	INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR};${minisat_SOURCE_DIR};${minisat_SOURCE_DIR}/minisat/simp")
 target_link_libraries(bcminisat2simp minisat-lib-shared)
+
+include(CTest)
+if(BUILD_TESTING)
+  add_subdirectory(tests)
+endif()

@@ -1,0 +1,4 @@
+BC1.0
+same := EQUIV(a, AND(b,c));
+some := [1,2](b,c,d);
+ASSIGN same, some;
