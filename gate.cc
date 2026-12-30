@@ -3650,7 +3650,8 @@ bool Gate::share(BC * const bc,
   */
 
   for(const ChildAssoc *ca = children; ca; ca = ca->next_child)
-    ca->child->share(bc, ht, cache);
+    if(!ca->child->share(bc, ht, cache))
+      return false;
 
   /*
    * Sort the child pointers of commutative gate types
