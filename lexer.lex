@@ -11,13 +11,13 @@ extern void bcp_error2(const char *, ...);
 %option yylineno
 
 DIGIT	[0-9]
-EOL	[\r\n]
+EOL	\r?\n
 
 %%
 
 [ \t]		;
 "//"[^\r\n]*	;
-\n		;
+{EOL}		;
 \r		bcp_lineno++;
 "ASSIGN"	return(ASSIGN);
 "EQUIV"		return(EQUIVf);
