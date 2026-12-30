@@ -242,15 +242,26 @@ main(const int argc, const char** argv)
    * Find the relevant gates and number them in temp field (aka COI)
    */
   {
+    const bool keep_all = opt_preserve_all_solutions or !simplify_opts.use_coi;
     int nof_relevant_gates = 0;
     circuit->reset_temp_fields(-1);
     for(Gate* gate = circuit->first_gate; gate; gate = gate->next)
       {
-	if(opt_preserve_all_solutions == true or
-	   simplify_opts.use_coi == false or
-	   (gate->determined and !gate->is_justified()))
+	if(keep_all or (gate->determined and !gate->is_justified()))
 	  gate->mark_coi(nof_relevant_gates);
       }
+
+    /* sat_exit evaluates solved circuits directly. Otherwise the CNF must
+     * retain the definitions that replaced original inputs. */
+    if(!keep_all and nof_relevant_gates != 0)
+      for(BC::GateNameMap::iterator ni = circuit->named_gates.begin();
+          ni != circuit->named_gates.end(); ni++)
+        {
+          const NameHandle* const name = (*ni).second;
+          if(name->is_original_input())
+            name->get_gate()->mark_coi(nof_relevant_gates);
+        }
+
     verbose_print("The circuit has %d relevant gates\n", nof_relevant_gates);
     if(nof_relevant_gates == 0)
       {
