@@ -1902,11 +1902,18 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
 		  for(ChildAssoc* pci = parent->children;
 		      pci;
 		      pci = pci->next_child) {
-		    if(pci->child->temp == 1)
+		    /* The AND may not have removed duplicate inputs yet. */
+		    if(pci->child->temp == 1) {
+		      pci->child->temp = 2;
 		      nof_common_children++;
-		    if(nof_common_children > tmax)
-		      break;
+		      if(nof_common_children > tmax)
+			break;
+		    }
 		  }
+		  for(const ChildAssoc* pci = parent->children;
+		      pci; pci = pci->next_child)
+		    if(pci->child->temp == 2)
+		      pci->child->temp = 1;
 		  if(nof_common_children > tmax) {
 		    if(parent->determined and parent->value != false) {
 		      for(const ChildAssoc* ci2 = children;
