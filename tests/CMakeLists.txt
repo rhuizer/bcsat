@@ -2,27 +2,36 @@ add_executable(mappings mappings.cc)
 add_dependencies(mappings bc2cnf)
 
 function(add_mapping_case mode options circuit inputs)
-  add_test(NAME mappings.${circuit}.${mode}
+  cmake_path(GET circuit FILENAME name)
+  cmake_path(ABSOLUTE_PATH circuit
+    BASE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/circuits")
+  add_test(NAME mappings.${name}.${mode}
     COMMAND "${CMAKE_COMMAND}"
       "-DBC2CNF=$<TARGET_FILE:bc2cnf>"
       "-DCHECKER=$<TARGET_FILE:mappings>"
-      "-DCIRCUIT=${CMAKE_CURRENT_SOURCE_DIR}/circuits/${circuit}.bc"
+      "-DCIRCUIT=${circuit}.bc"
       "-DOPTIONS=${options}"
       "-DINPUTS=${inputs}"
       "-DROWS=${ARGN}"
       -P "${CMAKE_CURRENT_SOURCE_DIR}/check.cmake")
 endfunction()
 
-function(add_mapping_test)
-  add_mapping_case(default "" ${ARGV})
-  add_mapping_case(all -all ${ARGV})
-  add_mapping_case(nosimplify -nosimplify ${ARGV})
-  add_mapping_case(nocoi -nocoi ${ARGV})
-  add_mapping_case(nots -nots ${ARGV})
-  add_mapping_case(polarity -polarity_cnf ${ARGV})
-  add_mapping_case(all_polarity "-all;-polarity_cnf" ${ARGV})
-  add_mapping_case(all_nosimplify "-all;-nosimplify" ${ARGV})
-  add_mapping_case(all_permuted "-all;-permute_cnf=17" ${ARGV})
+function(add_mapping_test circuit inputs)
+  cmake_parse_arguments(PARSE_ARGV 2 test "XCNF" "" "")
+  set(args "${circuit}" "${inputs}" ${test_UNPARSED_ARGUMENTS})
+  add_mapping_case(default "" ${args})
+  add_mapping_case(all -all ${args})
+  add_mapping_case(nosimplify -nosimplify ${args})
+  add_mapping_case(nocoi -nocoi ${args})
+  add_mapping_case(nots -nots ${args})
+  add_mapping_case(polarity -polarity_cnf ${args})
+  add_mapping_case(all_polarity "-all;-polarity_cnf" ${args})
+  add_mapping_case(all_nosimplify "-all;-nosimplify" ${args})
+  add_mapping_case(all_permuted "-all;-permute_cnf=17" ${args})
+  if(test_XCNF)
+    add_mapping_case(xcnf -xcnf ${args})
+    add_mapping_case(all_xcnf "-all;-xcnf" ${args})
+  endif()
 endfunction()
 
 # Each row gives input values in the listed order. No rows means UNSAT.
@@ -39,7 +48,6 @@ add_mapping_test(nested "a b c d" 0001 0010 0100 1011 1101 1110)
 add_mapping_test(shared_positive "a b c d" 0001 0011 1110 1111)
 add_mapping_test(shared_negative "a b c d" 0000 0001 1100 1110)
 
-set(parity_table "a b c d" 0001 0110 1010 1011 1100 1101)
-add_mapping_test(parity ${parity_table})
-add_mapping_case(xcnf -xcnf parity ${parity_table})
-add_mapping_case(all_xcnf "-all;-xcnf" parity ${parity_table})
+add_mapping_test(parity "a b c d" 0001 0110 1010 1011 1100 1101 XCNF)
+
+include(operators.cmake)
