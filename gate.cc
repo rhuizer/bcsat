@@ -335,62 +335,62 @@ Gate::print_child_list(FILE* const fp) const
  **************************************************************************/
 
 #define CT_UNTEMP 0
-#define CT_IN_STACK    1
-#define CT_CYCLE_ENTRY 2
-#define CT_TEMP   3
+#define CT_IN_STACK 1
+#define CT_TEMP 3
 
 #define CTR_NO_CYCLE_FOUND 0
-#define CTR_IN_CYCLE       1
-#define CTR_CYCLE_FOUND    2
+#define CTR_CYCLE_FOUND 2
 
 int
 Gate::test_acyclicity(std::list<const char*>& cycle)
 {
-  if(!(temp >= 0 && temp <= 3))
-    assert(should_not_happen);
-  
   if(temp == CT_TEMP)
     return CTR_NO_CYCLE_FOUND;
-  
-  if(temp == CT_IN_STACK) {
-    const char *name = get_first_name();
-    if(name)
-      cycle.push_back(name);
-    temp = CT_CYCLE_ENTRY;   // mark as the "root" of the cycle
-    return CTR_IN_CYCLE;
-  }
-  
-  temp = CT_IN_STACK;
 
-  for(ChildAssoc *ca = children; ca; ca = ca->next_child)
-    {
-      Gate * const child = ca->child;
-      int status = child->test_acyclicity(cycle);
-      
-      if(status == CTR_CYCLE_FOUND)
-	{
-	  /* In the prefix leading to a cycle */
-	  temp = CT_TEMP;
-	  return CTR_CYCLE_FOUND;
-	}
-      if(status == CTR_IN_CYCLE)
-	{
-	  const char *name = get_first_name();
-	  if(name)
-	    cycle.push_back(name);
-	  if(temp == CT_IN_STACK)
-	    {
-	      temp = CT_TEMP;
-	      return CTR_IN_CYCLE;
-	    }
-	  assert(temp == CT_CYCLE_ENTRY);
-	  temp = CT_TEMP;
-	  return CTR_CYCLE_FOUND;
-	}
-      assert(status == CTR_NO_CYCLE_FOUND);
+  /* Keep the descent edges so deep circuits do not use the call stack. */
+  std::vector<const ChildAssoc*> path;
+  Gate* gate = this;
+  const ChildAssoc* edge = children;
+  temp = CT_IN_STACK;
+  for(;;) {
+    if(!edge) {
+      gate->temp = CT_TEMP;
+      if(path.empty())
+        return CTR_NO_CYCLE_FOUND;
+      edge = path.back();
+      path.pop_back();
+      gate = edge->parent;
+      edge = edge->next_child;
+      continue;
     }
-  temp = CT_TEMP;
-  return CTR_NO_CYCLE_FOUND;
+
+    Gate* const child = edge->child;
+    if(child->temp == CT_TEMP) {
+      edge = edge->next_child;
+      continue;
+    }
+
+    path.push_back(edge);
+    if(child->temp == CT_IN_STACK) {
+      /* Follow the cycle back to its entry, omitting the prefix. */
+      const char* name = child->get_first_name();
+      if(name)
+        cycle.push_back(name);
+      do {
+        gate = path.back()->parent;
+        path.pop_back();
+        name = gate->get_first_name();
+        if(name)
+          cycle.push_back(name);
+      } while(gate != child);
+      return CTR_CYCLE_FOUND;
+    }
+
+    assert(child->temp == CT_UNTEMP);
+    child->temp = CT_IN_STACK;
+    gate = child;
+    edge = child->children;
+  }
 }
 
 
