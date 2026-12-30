@@ -67,16 +67,12 @@ static void parse_options(const int argc, const char ** argv)
     }
     else {
       if(infile != stdin) {
-	if(outfile != stdout) {
+	if(outfilename) {
 	  fprintf(stderr, "too many file arguments\n");
 	  usage(stderr, argv[0]);
 	  exit(1);
 	}
 	outfilename = argv[i];
-	outfile = fopen(argv[i], "w");
-	if(!outfile) {
-	  fprintf(stderr, "cannot open `%s' for output\n", argv[i]);
-	  exit(1); }
       }
       else {
 	infilename = argv[i];
@@ -175,6 +171,12 @@ int main(const int argc, const char **argv)
       exit(1);
     }
   
+  outfile = open_output(infile, outfilename);
+  if(!outfile) {
+    fprintf(stderr, "cannot open `%s' for output\n", outfilename);
+    return 1;
+  }
+
   fprintf(outfile, "BC1.0\n");
 
   /*

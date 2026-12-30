@@ -18,9 +18,6 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdarg>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
 #include "defs.hh"
 #include "bc.hh"
 
@@ -134,52 +131,6 @@ parse_options(const int argc, const char** argv)
   }
 }
 
-static bool
-same_file(const struct stat& a, const struct stat& b)
-{
-  return a.st_dev == b.st_dev and a.st_ino == b.st_ino;
-}
-
-static FILE*
-open_output()
-{
-  /* Check the opened files before truncating, including hard links. */
-  const int fd = open(outfilename, O_WRONLY | O_CREAT, 0666);
-  if(fd < 0)
-    return 0;
-
-  FILE* const fp = fdopen(fd, "w");
-  if(!fp) {
-    close(fd);
-    return 0;
-  }
-
-  struct stat input, output, stream;
-  if(fstat(fileno(infile), &input) != 0 or fstat(fd, &output) != 0) {
-    fclose(fp);
-    return 0;
-  }
-  if(!S_ISREG(output.st_mode))
-    return fp;
-  if(same_file(input, output)) {
-    fprintf(stderr, "input and output refer to the same file\n");
-    fclose(fp);
-    return 0;
-  }
-  /* A destination shared with stdout must retain its offset and append
-   * mode. Reuse the stream even if open created a separate file offset. */
-  if(fd != STDOUT_FILENO and fstat(STDOUT_FILENO, &stream) == 0 and
-     same_file(output, stream)) {
-    fclose(fp);
-    return stdout;
-  }
-  if(ftruncate(fd, 0) != 0) {
-    fclose(fp);
-    return 0;
-  }
-  return fp;
-}
-
 static void
 print_mapping(const Gate* gate, int literal, bool inputs_only)
 {
@@ -203,16 +154,7 @@ main(const int argc, const char** argv)
   int max_var_num;
 
   parse_options(argc, argv);
-  verbstr = outfilename ? stdout : stderr;
-  if(outfilename and (verbose or opt_print_input_gates)) {
-    struct stat stream, target;
-    /* On macOS /dev/stdout names a descriptor node, not the pipe or
-     * regular file reported by fstat on the descriptor itself. */
-    if(stat(outfilename, &target) == 0 and
-       ((fstat(STDOUT_FILENO, &stream) == 0 and same_file(target, stream)) or
-        (stat("/dev/stdout", &stream) == 0 and same_file(target, stream))))
-      verbstr = stderr;
-  }
+  verbstr = output_diagnostics(outfilename);
   const char* const format = opt_output_xcnf ? "xcnf" : "cnf";
   
   verbose_print("Parsing from %s\n", infilename?infilename:"stdin");
@@ -222,7 +164,7 @@ main(const int argc, const char** argv)
     exit(1);
 
   if(outfilename) {
-    outfile = open_output();
+    outfile = open_output(infile, outfilename);
     if(!outfile) {
       fprintf(stderr, "cannot open `%s' for output\n", outfilename);
       delete circuit;

@@ -20,6 +20,9 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <assert.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include "defs.hh"
 
 const char *BCPACKAGE_VERSION = "version 0.40";
@@ -47,6 +50,71 @@ void internal_error(const char * fmt, ...)
   fprintf(stderr, "\nAborting!\n");
   va_end(ap);
   exit(1);
+}
+
+static bool
+same_file(const struct stat& a, const struct stat& b)
+{
+  return a.st_dev == b.st_dev and a.st_ino == b.st_ino;
+}
+
+FILE*
+open_output(FILE* const infile, const char* const outfilename)
+{
+  if(!outfilename)
+    return stdout;
+
+  /* Check the opened files before truncating, including hard links. */
+  const int fd = open(outfilename, O_WRONLY | O_CREAT, 0666);
+  if(fd < 0)
+    return 0;
+
+  FILE* const fp = fdopen(fd, "w");
+  if(!fp) {
+    close(fd);
+    return 0;
+  }
+
+  struct stat input, output, stream;
+  if(fstat(fileno(infile), &input) != 0 or fstat(fd, &output) != 0) {
+    fclose(fp);
+    return 0;
+  }
+  if(!S_ISREG(output.st_mode))
+    return fp;
+  if(same_file(input, output)) {
+    fprintf(stderr, "input and output refer to the same file\n");
+    fclose(fp);
+    return 0;
+  }
+  /* A destination shared with stdout must retain its offset and append
+   * mode. Reuse the stream even if open created a separate file offset. */
+  if(fd != STDOUT_FILENO and fstat(STDOUT_FILENO, &stream) == 0 and
+     same_file(output, stream)) {
+    fclose(fp);
+    return stdout;
+  }
+  if(ftruncate(fd, 0) != 0) {
+    fclose(fp);
+    return 0;
+  }
+  return fp;
+}
+
+FILE*
+output_diagnostics(const char* const outfilename)
+{
+  if(!outfilename)
+    return stderr;
+
+  struct stat stream, target;
+  /* On macOS /dev/stdout names a descriptor node, not the pipe or
+   * regular file reported by fstat on the descriptor itself. */
+  if(stat(outfilename, &target) == 0 and
+     ((fstat(STDOUT_FILENO, &stream) == 0 and same_file(target, stream)) or
+      (stat("/dev/stdout", &stream) == 0 and same_file(target, stream))))
+    return stderr;
+  return stdout;
 }
 
 bool parse_unsigned(const char* text, unsigned int& value)

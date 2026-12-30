@@ -78,16 +78,12 @@ parse_options(const int argc, const char** argv)
     }
     else {
       if(infile != stdin) {
-	if(outfile != stdout) {
+	if(outfilename) {
 	  fprintf(stderr, "too many file arguments\n");
 	  usage(stderr, argv[0]);
 	  exit(1);
 	}
 	outfilename = argv[i];
-	outfile = fopen(argv[i], "w");
-	if(!outfile) {
-	  fprintf(stderr, "cannot open `%s' for output\n", argv[i]);
-	  exit(1); }
       }
       else {
 	infilename = argv[i];
@@ -117,6 +113,13 @@ main(const int argc, const char** argv)
   if(circuit == 0)
     exit(1);
     
+  outfile = open_output(infile, outfilename);
+  if(!outfile) {
+    fprintf(stderr, "cannot open `%s' for output\n", outfilename);
+    delete circuit;
+    return 1;
+  }
+
   if(infilename) fclose(infile);
 
   if(verbose) {
