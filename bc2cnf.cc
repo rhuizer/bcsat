@@ -154,7 +154,7 @@ open_output()
     return 0;
   }
 
-  struct stat input, output;
+  struct stat input, output, stream;
   if(fstat(fileno(infile), &input) != 0 or fstat(fd, &output) != 0) {
     fclose(fp);
     return 0;
@@ -165,6 +165,13 @@ open_output()
     fprintf(stderr, "input and output refer to the same file\n");
     fclose(fp);
     return 0;
+  }
+  /* A destination shared with stdout must retain its offset and append
+   * mode. Reuse the stream even if open created a separate file offset. */
+  if(fd != STDOUT_FILENO and fstat(STDOUT_FILENO, &stream) == 0 and
+     same_file(output, stream)) {
+    fclose(fp);
+    return stdout;
   }
   if(ftruncate(fd, 0) != 0) {
     fclose(fp);
