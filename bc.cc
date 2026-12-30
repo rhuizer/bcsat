@@ -1299,16 +1299,19 @@ BC::edimacs_normalize()
     pstack = gate;
   }
 
-  /* Normalize gates until pstack is empty */
+  /* Drain the stack on conflict, as in cnf_normalize(). */
+  bool consistent = true;
   while(pstack) {
     Gate *gate = pstack;
     assert(gate->in_pstack);
     gate->in_pstack = false;
     pstack = gate->pstack_next;
     gate->pstack_next = 0;
-    if(!gate->edimacs_normalize(this))
-      return false;
+    if(consistent)
+      consistent = gate->edimacs_normalize(this);
   }
+  if(!consistent)
+    return false;
 
   remove_deleted_gates(nof_removed, nof_gates);
 
