@@ -2570,7 +2570,9 @@ Gate::cnf_normalize(BC* const bc)
 	child->value = value;
 	child->add_in_pstack(bc);
       }
-      /* Redirect parents and handles to the child */
+      /* A forward reference can expose a new double negation. */
+      if(child->type == tNOT)
+	add_parents_in_pstack(bc);
       while(parents) parents->change_child(child);
       while(handles) handles->change_gate(child);
       /* Mark this gate as deleted */
@@ -2606,12 +2608,16 @@ Gate::cnf_normalize(BC* const bc)
 	DEBUG_ASSERT(child->nof_children() == 1);
 	Gate * const grandchild = child->children->child;
 	DEBUG_ASSERT(grandchild != this);
-	while(parents) parents->change_child(grandchild);
-	while(handles) handles->change_gate(grandchild);
-	remove_all_children();
-	type = tDELETED;
+	type = tREF;
+	children->change_child(grandchild);
+	add_in_pstack(bc);
 	return true;
       }
+      /* EVEN and threshold rewrites can introduce a NOT after its parents
+       * have already been normalized. */
+      for(const ChildAssoc* pa = parents; pa; pa = pa->next_parent)
+	if(pa->parent->type == tNOT)
+	  pa->parent->add_in_pstack(bc);
       return true;
     }
 
