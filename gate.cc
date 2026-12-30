@@ -16,6 +16,7 @@
 */
 
 #include <climits>
+#include <unordered_set>
 #include <utility>
 #include "defs.hh"
 #include "bc.hh"
@@ -5195,13 +5196,24 @@ bool Gate::check_consistency()
       return false;
     return true;
   case tODD:
+  case tEVEN: {
+    const bool odd = nof_true % 2 == 1;
+    if(value == (type == tODD ? odd : !odd))
+      return true;
     if(nof_undet == 0)
-      return(value == ((nof_true & 0x01) == 1));
-    return true;
-  case tEVEN:
-    if(nof_undet == 0)
-      return(value == ((nof_true & 0x01) == 0));
-    return true;
+      return false;
+    if(nof_undet % 2 == 1)
+      return true;
+
+    /* Only an unknown child with odd multiplicity can flip the parity. */
+    std::unordered_set<const Gate*> unpaired;
+    for(const ChildAssoc* ca = children; ca; ca = ca->next_child) {
+      const Gate* const child = ca->child;
+      if(!child->determined and !unpaired.erase(child))
+        unpaired.insert(child);
+    }
+    return !unpaired.empty();
+  }
   case tITE: {
     Gate *if_child = children->child;
     Gate *then_child = children->next_child->child;

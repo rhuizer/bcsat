@@ -113,6 +113,10 @@ add_executable(unary_equiv unary_equiv.cc)
 target_link_libraries(unary_equiv PRIVATE bcsat)
 add_test(NAME consistency.unary_equiv COMMAND unary_equiv)
 
+add_executable(parity_consistency parity_consistency.cc)
+target_link_libraries(parity_consistency PRIVATE bcsat)
+add_test(NAME consistency.parity COMMAND parity_consistency)
+
 add_executable(ref_polarity ref_polarity.cc)
 target_link_libraries(ref_polarity PRIVATE bcsat)
 add_test(NAME polarity.ref COMMAND ref_polarity)
