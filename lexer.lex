@@ -16,7 +16,7 @@ EOL	[\r\n]
 %%
 
 [ \t]		;
-"//".*/{EOL}	;
+"//"[^\r\n]*	;
 \n		;
 \r		bcp_lineno++;
 "ASSIGN"	return(ASSIGN);
