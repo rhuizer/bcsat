@@ -5220,9 +5220,10 @@ bool Gate::check_consistency()
     }
     return true;
   }
+  case tATLEAST:
+    return value ? nof_children - nof_false >= tmin : nof_true < tmin;
   case tTHRESHOLD:
     assert(tmin <= tmax);
-    assert(tmax <= nof_children);
     if(value == true) {
       if(nof_true > tmax || nof_children - nof_false < tmin)
 	return false;
