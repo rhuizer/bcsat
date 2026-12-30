@@ -99,3 +99,10 @@ add_test(NAME simplify.downward_bcp COMMAND downward_bcp)
 add_executable(unary_equiv unary_equiv.cc)
 target_link_libraries(unary_equiv PRIVATE bcsat)
 add_test(NAME consistency.unary_equiv COMMAND unary_equiv)
+
+add_test(NAME edimacs.structure
+  COMMAND "${CMAKE_COMMAND}"
+    "-DEDIMACS2BC=$<TARGET_FILE:edimacs2bc>"
+    "-DBC2CNF=$<TARGET_FILE:bc2cnf>"
+    "-DCHECKER=$<TARGET_FILE:mappings>"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/edimacs.cmake")

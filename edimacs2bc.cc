@@ -19,6 +19,7 @@
 #include <cstring>
 #include <cctype>
 #include <climits>
+#include <unordered_map>
 #include <vector>
 #include "defs.hh"
 
@@ -127,14 +128,45 @@ static int read_int(FILE * const fp)
 
 
 
+struct EdimacsGate {
+  int type;
+  int bound;
+  vector<int> literals;
+};
+
+static bool acyclic(const vector<EdimacsGate>& gates,
+                    const unordered_map<int, size_t>& definitions)
+{
+  /* As in BC::get_top_down_ordering, remove gates with no parents.
+   * Index by record, not by the potentially sparse variable numbers. */
+  vector<size_t> parents(gates.size(), 0);
+  for(const EdimacsGate& gate : gates)
+    for(size_t i = 1; i < gate.literals.size(); ++i) {
+      const auto child = definitions.find(abs(gate.literals[i]));
+      if(child != definitions.end())
+        ++parents[child->second];
+    }
+
+  vector<size_t> ready;
+  for(size_t i = 0; i < gates.size(); ++i)
+    if(!parents[i])
+      ready.push_back(i);
+
+  for(size_t i = 0; i < ready.size(); ++i) {
+    const vector<int>& literals = gates[ready[i]].literals;
+    for(size_t j = 1; j < literals.size(); ++j) {
+      const auto child = definitions.find(abs(literals[j]));
+      if(child != definitions.end() and --parents[child->second] == 0)
+        ready.push_back(child->second);
+    }
+  }
+  return ready.size() == gates.size();
+}
+
 int main(const int argc, const char **argv)
 {
-  struct EdimacsGate {
-    int type;
-    int bound;
-    vector<int> literals;
-  };
   vector<EdimacsGate> gates;
+  unordered_map<int, size_t> definitions;
   int nof_vars = 0;
 
   if(stderr_aliases_input(argc, argv))
@@ -220,6 +252,11 @@ int main(const int argc, const char **argv)
       int IO = read_int(infile);
       while(IO != 0)
 	{
+	  if(abs(IO) > nof_vars) {
+	    fprintf(stderr, "Error at line %u: literal %d out of range\n",
+	            line_num, IO);
+	    return 1;
+	  }
 	  IOs.push_back(IO);
 	  IO = read_int(infile);
 	}
@@ -232,9 +269,24 @@ int main(const int argc, const char **argv)
         fprintf(stderr, "Error at line %u: invalid gate arity\n", line_num);
         return 1;
       }
+      const int output = abs(IOs.front());
+      if(!definitions.emplace(output, gates.size() - 1).second) {
+        fprintf(stderr, "Error at line %u: gate %d defined twice\n",
+                line_num, output);
+        return 1;
+      }
     }
   if(ferror(infile)) {
     fprintf(stderr, "Error reading input at line %u\n", line_num);
+    return 1;
+  }
+
+  if(!definitions.count(nof_vars)) {
+    fprintf(stderr, "Error: undefined output gate %d\n", nof_vars);
+    return 1;
+  }
+  if(!acyclic(gates, definitions)) {
+    fprintf(stderr, "Error: circuit has a cycle\n");
     return 1;
   }
 
