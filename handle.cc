@@ -1,6 +1,13 @@
 #include "handle.hh"
 
 
+NameHandle::NameHandle(Gate* const g, char* const n) :
+  Handle(g), original_input(g && g->type == Gate::tVAR), name(n)
+{
+  type = ht_NAME;
+}
+
+
 Handle::Handle(Gate* const gate) :
   gate(0), next(0), prev_next_ptr(0), type(ht_UNDEFINED)
 {

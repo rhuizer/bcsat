@@ -34,12 +34,14 @@ public:
 
 class NameHandle : public Handle
 {
+  friend class BC;
+  bool original_input;
 protected:
   char* name;
 public:
-  NameHandle(Gate* const g) : Handle(g), name(0) {type = ht_NAME; }
-  NameHandle(Gate* const g, char* const n) : Handle(g), name(n) {type = ht_NAME; }
+  NameHandle(Gate* const g, char* const n = 0);
   ~NameHandle() {}
+  bool is_original_input() const {return original_input;}
   char* get_name() const {return name;}
   void set_name(char* const n) {name = n; }
 };

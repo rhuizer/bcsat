@@ -231,6 +231,14 @@ BC::parse_circuit(FILE* const fp)
   if(!circuit->test_acyclicity())
     goto error_exit;
 
+  /* Forward references are only known to be inputs after parsing. */
+  for(GateNameMap::iterator ni = circuit->named_gates.begin();
+      ni != circuit->named_gates.end(); ni++)
+    {
+      NameHandle* const handle = (*ni).second;
+      handle->original_input = handle->get_gate()->type == Gate::tVAR;
+    }
+
   return circuit;
 
  error_exit:
@@ -1520,21 +1528,18 @@ BC::to_edimacs(FILE *out, const bool notless, const bool do_simplify)
 void
 BC::print_input_gate_names(FILE * const fp, const char *separator)
 {
-  bool is_first = true;
-  const char *sep = " ";
-  if(separator)
-    sep = separator;
-  for(Gate *gate = first_gate; gate; gate = gate->next)
-    {
-      if(gate->type == Gate::tVAR)
-	{
-	  if(is_first)
-	    is_first = false;
-	  else
-	    fprintf(verbstr, "%s", sep);
-	  gate->print_name_list(fp, sep);
-	}
-    }
+  const char* sep = "";
+  for(const Gate* gate = first_gate; gate; gate = gate->next)
+    for(const Handle* h = gate->handles; h; h = h->get_next())
+      {
+        if(h->get_type() != Handle::ht_NAME)
+          continue;
+        const NameHandle* name = static_cast<const NameHandle*>(h);
+        if(!name->is_original_input())
+          continue;
+        fprintf(fp, "%s%s", sep, name->get_name());
+        sep = separator ? separator : " ";
+      }
 }
 
 
