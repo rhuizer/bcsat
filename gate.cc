@@ -16,6 +16,7 @@
 */
 
 #include <climits>
+#include <utility>
 #include "defs.hh"
 #include "bc.hh"
 #include "gate.hh"
@@ -4945,137 +4946,71 @@ Gate::is_justified()
  */
 void Gate::mir_propagate_polarity(bool polarity)
 {
-  unsigned int nof_true, nof_false, nof_undet;
-
-  if(determined)
-    {
-      if(value != polarity)
-	return;
-      if(is_justified())
-	return;
-    }
-
-  if(polarity)
-    {
-      if(mir_pos)
-	return;
-      mir_pos = true;
-    }
-  else
-    {
-      if(mir_neg)
-	return;
-      mir_neg = true;
-    }
-
-  switch(type) {
-  case tFALSE:
-  case tTRUE:
-  case tVAR: {
-    return;
-  }
-  case tNOT: {
-    children->child->mir_propagate_polarity(!polarity);
-    return;
-  }
-  case tOR:
-  case tAND: {
-    for(ChildAssoc *ca = children; ca; ca = ca->next_child)
-      ca->child->mir_propagate_polarity(polarity);
-    return;
-  }
-  case tEQUIV: {
-    /* TODO: add some cases here... */
-    /* The default case */
-    for(ChildAssoc *ca = children; ca; ca = ca->next_child) {
-      ca->child->mir_propagate_polarity(polarity);
-      ca->child->mir_propagate_polarity(!polarity);
-    }
-    return;
-  }
-  case tODD: {
-    count_child_info(nof_true, nof_false, nof_undet);
-    if(nof_undet == 1) {
-      bool desired_value = polarity ^ ((nof_true % 2) == 1);
-      for(ChildAssoc *ca = children; ca; ca = ca->next_child)
-	ca->child->mir_propagate_polarity(desired_value);
+  /* Mark on insertion so each gate is queued at most once per polarity. */
+  std::vector<std::pair<Gate*, bool>> pending;
+  const auto enqueue = [&pending](Gate* gate, bool positive) {
+    bool& marked = positive ? gate->mir_pos : gate->mir_neg;
+    if(marked)
       return;
-    }
-    /* The default case */
-    for(ChildAssoc *ca = children; ca; ca = ca->next_child) {
-      ca->child->mir_propagate_polarity(polarity);
-      ca->child->mir_propagate_polarity(!polarity);
-    }
-    return;
-  }
-  case tEVEN: {
-    count_child_info(nof_true, nof_false, nof_undet);
-    if(nof_undet == 1) {
-      bool desired_value = polarity ^ ((nof_true % 2) == 0);
-      for(ChildAssoc *ca = children; ca; ca = ca->next_child)
-	ca->child->mir_propagate_polarity(desired_value);
+    if(gate->determined and (gate->value != positive or gate->is_justified()))
       return;
-    }
-    /* The default case */
-    for(ChildAssoc *ca = children; ca; ca = ca->next_child) {
-      ca->child->mir_propagate_polarity(polarity);
-      ca->child->mir_propagate_polarity(!polarity);
-    }
-    return;
-  }
-  case tITE: {
-    Gate *if_child = children->child;
-    Gate *then_child = children->next_child->child;
-    Gate *else_child = children->next_child->next_child->child;
-    if_child->mir_propagate_polarity(polarity);
-    if_child->mir_propagate_polarity(!polarity);
-    then_child->mir_propagate_polarity(polarity);
-    else_child->mir_propagate_polarity(polarity);
-    return;
-  }
-  case tTHRESHOLD: {
-    count_child_info(nof_true, nof_false, nof_undet);
-    const unsigned int nof_children = nof_true + nof_false + nof_undet;
-    if(polarity) {
-      if(nof_true >= tmin) {
-	for(ChildAssoc *ca = children; ca; ca = ca->next_child)
-	  ca->child->mir_propagate_polarity(false);
-	return;
+    marked = true;
+    if(gate->type != tVAR and gate->type != tTRUE and gate->type != tFALSE)
+      pending.emplace_back(gate, positive);
+  };
+
+  enqueue(this, polarity);
+  while(!pending.empty()) {
+    Gate* const gate = pending.back().first;
+    const bool positive = pending.back().second;
+    pending.pop_back();
+
+    unsigned int nof_true, nof_false, nof_undet;
+    bool child_polarity = positive;
+    bool both = false;
+    switch(gate->type) {
+    case tNOT:
+      child_polarity = !positive;
+      break;
+    case tOR:
+    case tAND:
+    case tATLEAST:
+      break;
+    case tEQUIV:
+      both = true;
+      break;
+    case tODD:
+    case tEVEN:
+      gate->count_child_info(nof_true, nof_false, nof_undet);
+      if(nof_undet == 1) {
+        const bool flip = gate->type == tODD ? nof_true % 2 == 1
+                                            : nof_true % 2 == 0;
+        child_polarity = positive != flip;
+      } else {
+        both = true;
       }
-      if(nof_true < tmin and nof_children - nof_false <= tmax) {
-	for(ChildAssoc *ca = children; ca; ca = ca->next_child)
-	  ca->child->mir_propagate_polarity(true);
-	return;
-      }
-    } else {
-      /* polarity = false */
-      if(nof_true >= tmin) {
-	for(ChildAssoc *ca = children; ca; ca = ca->next_child)
-	  ca->child->mir_propagate_polarity(true);
-	return;
-      }
-      if(nof_true < tmin and nof_children - nof_false <= tmax) {
-	for(ChildAssoc *ca = children; ca; ca = ca->next_child)
-	  ca->child->mir_propagate_polarity(false);
-	return;
-      }
+      break;
+    case tITE:
+      /* Only the condition needs the opposite polarity as well. */
+      enqueue(gate->first_child(), !positive);
+      break;
+    case tTHRESHOLD:
+      gate->count_child_info(nof_true, nof_false, nof_undet);
+      if(nof_true >= gate->tmin)
+        child_polarity = !positive;
+      else if(nof_true + nof_undet > gate->tmax)
+        both = true;
+      break;
+    default:
+      internal_error(text_NI, __FILE__, __LINE__, typeNames[gate->type]);
     }
-    /* The default case */
-    for(ChildAssoc *ca = children; ca; ca = ca->next_child) {
-      ca->child->mir_propagate_polarity(polarity);
-      ca->child->mir_propagate_polarity(!polarity);
+
+    for(const ChildAssoc* ca = gate->children; ca; ca = ca->next_child) {
+      enqueue(ca->child, child_polarity);
+      if(both)
+        enqueue(ca->child, !child_polarity);
     }
-    return;
   }
-  case tATLEAST: {
-    for(ChildAssoc *ca = children; ca; ca = ca->next_child)
-      ca->child->mir_propagate_polarity(polarity);
-    return;
-  }
-  default:
-    internal_error(text_NI, __FILE__, __LINE__, typeNames[type]);
-  }
-  assert(should_not_happen);
 }
 
 
