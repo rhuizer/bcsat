@@ -130,7 +130,6 @@ static int read_int(FILE * const fp)
 int main(const int argc, const char **argv)
 {
   int nof_vars = 0;
-  vector<int> parameters;
   vector<int> IOs;
 
   parse_options(argc, argv);
@@ -201,13 +200,18 @@ int main(const int argc, const char **argv)
       ungetc(c, infile);
 
       const int type = read_int(infile);
-      /*fprintf(stderr, "type = %d\n", type);*/
+      if(type < 1 or type > 15) {
+        fprintf(stderr, "Error at line %u: unknown gate type %d\n",
+                line_num, type);
+        return 1;
+      }
       const int nof_parameters = read_int(infile);
-      /*fprintf(stderr, "nof parameters = %d\n", nof_parameters);*/
-
-      parameters.clear();
-      for(int p = 0; p < nof_parameters; p++)
-	parameters.push_back(read_int(infile));
+      if(nof_parameters != (type >= 13 ? 1 : -1)) {
+        fprintf(stderr, "Error at line %u: invalid parameter count\n",
+                line_num);
+        return 1;
+      }
+      const int bound = nof_parameters == 1 ? read_int(infile) : 0;
 
       IOs.clear();
       int IO = read_int(infile);
@@ -217,29 +221,32 @@ int main(const int argc, const char **argv)
 	  IO = read_int(infile);
 	}
 
+      /* The first literal is the output, including for variadic gates. */
+      if(IOs.empty() or (type <= 2 and IOs.size() != 1) or
+         (type == 3 and IOs.size() != 2) or
+         (type == 10 and IOs.size() != 3) or
+         (type == 12 and IOs.size() != 4)) {
+        fprintf(stderr, "Error at line %u: invalid gate arity\n", line_num);
+        return 1;
+      }
+
       switch(type)
 	{
 	case 1:
 	  {
 	    /* FALSE */
-	    assert(nof_parameters == -1);
-	    assert(IOs.size() == 1);
 	    fprintf(outfile, "g%d := %sF;\n", abs(IOs[0]), (IOs[0]>0)?"":"~");
 	    break;
 	  }
 	case 2:
 	  {
 	    /* TRUE */
-	    assert(nof_parameters == -1);
-	    assert(IOs.size() == 1);
 	    fprintf(outfile, "g%d := %sT;\n", abs(IOs[0]), (IOs[0]>0)?"":"~");
 	    break;
 	  }
 	case 3:
 	  {
 	    /* NOT */
-	    assert(nof_parameters == -1);
-	    assert(IOs.size() == 2);
 	    fprintf(outfile, "g%d := %sNOT(", abs(IOs[0]), (IOs[0]>0)?"":"~");
 	    fprintf(outfile, "%sg%d", (IOs[1]>0)?"":"~", abs(IOs[1]));
 	    fprintf(outfile, ");\n");
@@ -248,8 +255,6 @@ int main(const int argc, const char **argv)
 	case 4:
 	  {
 	    /* AND */
-	    assert(nof_parameters == -1);
-	    assert(IOs.size() >= 1);
 	    if(IOs.size() == 1)
 	      {
 		fprintf(outfile, "g%d := %sT;\n", abs(IOs[0]),
@@ -269,8 +274,6 @@ int main(const int argc, const char **argv)
 	case 5:
 	  {
 	    /* NAND */
-	    assert(nof_parameters == -1);
-	    assert(IOs.size() >= 1);
 	    fprintf(outfile, "g%d := %s~AND(", abs(IOs[0]), (IOs[0]>0)?"":"~");
 	    const char *sep = "";
 	    for(unsigned int i = 1; i < IOs.size(); i++)
@@ -284,8 +287,6 @@ int main(const int argc, const char **argv)
 	case 6:
 	  {
 	    /* OR */
-	    assert(nof_parameters == -1);
-	    assert(IOs.size() >= 1);
 	    fprintf(outfile, "g%d := %sOR(", abs(IOs[0]), (IOs[0]>0)?"":"~");
 	    const char *sep = "";
 	    for(unsigned int i = 1; i < IOs.size(); i++)
@@ -299,8 +300,6 @@ int main(const int argc, const char **argv)
 	case 7:
 	  {
 	    /* NOR */
-	    assert(nof_parameters == -1);
-	    assert(IOs.size() >= 1);
 	    fprintf(outfile, "g%d := %s~OR(", abs(IOs[0]), (IOs[0]>0)?"":"~");
 	    const char *sep = "";
 	    for(unsigned int i = 1; i < IOs.size(); i++)
@@ -314,8 +313,6 @@ int main(const int argc, const char **argv)
 	case 8:
 	  {
 	    /* XOR */
-	    assert(nof_parameters == -1);
-	    assert(IOs.size() >= 1);
 	    fprintf(outfile, "g%d := %sODD(", abs(IOs[0]), (IOs[0]>0)?"":"~");
 	    const char *sep = "";
 	    for(unsigned int i = 1; i < IOs.size(); i++)
@@ -329,8 +326,6 @@ int main(const int argc, const char **argv)
 	case 9:
 	  {
 	    /* XNOR */
-	    assert(nof_parameters == -1);
-	    assert(IOs.size() >= 1);
 	    fprintf(outfile, "g%d := %sEVEN(", abs(IOs[0]), (IOs[0]>0)?"":"~");
 	    const char *sep = "";
 	    for(unsigned int i = 1; i < IOs.size(); i++)
@@ -344,8 +339,6 @@ int main(const int argc, const char **argv)
 	case 10:
 	  {
 	    /* IMPLIES */
-	    assert(nof_parameters == -1);
-	    assert(IOs.size() == 3);
 	    fprintf(outfile, "g%d := %sIMPLY(",abs(IOs[0]),(IOs[0]>0)?"":"~");
 	    fprintf(outfile, "%sg%d", (IOs[1]>0)?"":"~", abs(IOs[1]));
 	    fprintf(outfile, ",");
@@ -356,8 +349,6 @@ int main(const int argc, const char **argv)
 	case 11:
 	  {
 	    /* IFF */
-	    assert(nof_parameters == -1);
-	    assert(IOs.size() >= 1);
 	    fprintf(outfile, "g%d := %sEQUIV(",abs(IOs[0]),(IOs[0]>0)?"":"~");
 	    const char *sep = "";
 	    for(unsigned int i = 1; i < IOs.size(); i++)
@@ -371,8 +362,6 @@ int main(const int argc, const char **argv)
 	case 12:
 	  {
 	    /* ITE */
-	    assert(nof_parameters == -1);
-	    assert(IOs.size() == 4);
 	    fprintf(outfile, "g%d := %sITE(",abs(IOs[0]),(IOs[0]>0)?"":"~");
 	    fprintf(outfile, "%sg%d", (IOs[1]>0)?"":"~", abs(IOs[1]));
 	    fprintf(outfile, ",");
@@ -385,9 +374,6 @@ int main(const int argc, const char **argv)
 	case 13:
 	  {
 	    /* ATLEAST */
-	    assert(nof_parameters == 1);
-	    assert(IOs.size() >= 1);
-	    const int bound = parameters[0];
 	    const size_t arity = IOs.size() - 1;
 	    if(bound < 0) {
 	      fprintf(stderr, "Error at line %u: negative bound\n", line_num);
@@ -413,11 +399,9 @@ int main(const int argc, const char **argv)
 	case 14:
 	  {
 	    /* ATMOST */
-	    assert(nof_parameters == 1);
-	    assert(IOs.size() >= 1);
 	    fprintf(outfile, "g%d := %s[0,%d](",
 		    abs(IOs[0]), (IOs[0]>0)?"":"~",
-		    parameters[0]);
+		    bound);
 	    const char *sep = "";
 	    for(unsigned int i = 1; i < IOs.size(); i++)
 	      {
@@ -430,11 +414,9 @@ int main(const int argc, const char **argv)
 	case 15:
 	  {
 	    /* COUNT */
-	    assert(nof_parameters == 1);
-	    assert(IOs.size() >= 1);
 	    fprintf(outfile, "g%d := %s[%d,%d](",
 		    abs(IOs[0]), (IOs[0]>0)?"":"~",
-		    parameters[0], parameters[0]);
+		    bound, bound);
 	    const char *sep = "";
 	    for(unsigned int i = 1; i < IOs.size(); i++)
 	      {
@@ -444,10 +426,6 @@ int main(const int argc, const char **argv)
 	    fprintf(outfile, ");\n");
 	    break;
 	  }
-	default:
-	  fprintf(stderr, "Error at line %u: unknown gate type %d\n",
-		  line_num, type);
-	  exit(1);
 	}
     }
 
