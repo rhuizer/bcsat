@@ -404,7 +404,7 @@ int main(int argc, const char **argv)
 
   if(ordering) {delete ordering; ordering = 0; }
   
-  return 0;
+  return close_output(outfile, outfilename);
 
  sat_exit:
   if(verbose)
@@ -486,7 +486,7 @@ int main(int argc, const char **argv)
   /* Clean'n'exit */
   if(ordering) {delete ordering; ordering = 0; }
   delete circuit; circuit = 0;
-  return 0;
+  return close_output(outfile, outfilename);
 
 
  unsat_exit:
@@ -509,5 +509,5 @@ int main(int argc, const char **argv)
   /* Clean'n'exit */
   if(ordering) {delete ordering; ordering = 0; }
   delete circuit; circuit = 0;
-  return 0;
+  return close_output(outfile, outfilename);
 }

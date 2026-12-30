@@ -101,6 +101,18 @@ open_output(FILE* const infile, const char* const outfilename)
   return fp;
 }
 
+int
+close_output(FILE* const outfile, const char* const outfilename)
+{
+  const bool write_error = ferror(outfile);
+  if(fclose(outfile) != 0 or write_error) {
+    fprintf(stderr, "cannot write to `%s'\n",
+            outfilename ? outfilename : "stdout");
+    return 1;
+  }
+  return 0;
+}
+
 FILE*
 output_diagnostics(const char* const outfilename)
 {

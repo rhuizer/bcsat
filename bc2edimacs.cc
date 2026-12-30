@@ -197,7 +197,7 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
    */
   circuit->to_edimacs(outfile, opt_notless, opt_perform_simplifications);
   
-  return 0;
+  return close_output(outfile, outfilename);
 
  unsat_exit:
   /*
@@ -211,7 +211,7 @@ c The instance was determined unsatisfiable during preprocessing.\n\
 ");
   fprintf(outfile, "p noncnf 1\n");
   fprintf(outfile, "1 -1 1 0\n");
-  return 0;
+  return close_output(outfile, outfilename);
 }
 
 

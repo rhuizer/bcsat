@@ -605,11 +605,5 @@ c see http://users.ics.aalto.fi/tjunttil/circuits/index.html\n\
 
  done:
   delete circuit;
-  const bool write_error = ferror(outfile);
-  if(fclose(outfile) != 0 or write_error) {
-    fprintf(stderr, "cannot write to `%s'\n",
-            outfilename ? outfilename : "stdout");
-    return 1;
-  }
-  return 0;
+  return close_output(outfile, outfilename);
 }

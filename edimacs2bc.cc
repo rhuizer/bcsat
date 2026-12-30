@@ -439,7 +439,7 @@ int main(const int argc, const char **argv)
 
   if(infilename) fclose(infile);
 
-  return 0;
+  return close_output(outfile, outfilename);
 }
 
 
