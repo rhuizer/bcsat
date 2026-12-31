@@ -491,6 +491,47 @@ Gate::add_children_in_pstack(BC* const bc)
 
 
 
+/* Each undetermined child contributes all its occurrences or none. */
+typedef std::unordered_map<const Gate*, unsigned int> ChildWeights;
+
+static ChildWeights child_weights(const ChildAssoc* children)
+{
+  ChildWeights weights;
+  for(const ChildAssoc* ca = children; ca; ca = ca->next_child)
+    if(!ca->child->determined)
+      ++weights[ca->child];
+  return weights;
+}
+
+/* Group equal multiplicities so repeated pairs need only one pass. */
+static bool reachable_count(const ChildWeights& weights, unsigned int lower,
+                            unsigned int upper)
+{
+  std::unordered_map<unsigned int, unsigned int> copies;
+  for(const auto& child : weights) {
+    const unsigned int count = ++copies[child.second];
+    if(child.second == 1 and count >= lower)
+      return true;
+  }
+
+  /* For each reachable sum, store the fewest copies of the current
+   * weight needed to make it. Sums from earlier passes need none. */
+  std::vector<unsigned int> used(upper + 1, UINT_MAX);
+  used[0] = 0;
+  for(const auto& group : copies) {
+    const unsigned int weight = group.first;
+    for(unsigned int sum = 0; sum <= upper; ++sum) {
+      if(used[sum] != UINT_MAX)
+        used[sum] = 0;
+      else if(sum >= weight and used[sum - weight] < group.second)
+        used[sum] = used[sum - weight] + 1;
+      if(sum >= lower and used[sum] != UINT_MAX)
+        return true;
+    }
+  }
+  return false;
+}
+
 /**************************************************************************
  *
  * Simplify the gate
@@ -1905,67 +1946,83 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
 #endif
 
 
-      if(opts.misc_reductions)
-	{
-	  /* Repeated inputs can leave gaps between the minimum and
-	   * maximum counts, even after all fixed inputs are folded. */
-	  if(tmin > 0 and tmax < nof_children() and !can_take_value(true)) {
-	    if(determined and value)
-	      return false;
-	    transform_into_constant(bc, false);
-	    add_parents_in_pstack(bc);
-	    return true;
-	  }
-	  if(determined and value == true) {
-#ifdef DEBUG_EXPENSIVE_CHECKS
-	    for(Gate* g = bc->first_gate; g; g = g->next)
-	      assert(g->temp == 0);
-#endif
-	    for(const ChildAssoc* ci = children; ci; ci = ci->next_child)
-	      ci->child->temp = 1;
-	    
-	    for(const ChildAssoc* ci = children; ci; ci = ci->next_child) {
-	      Gate* const child = ci->child;
-	      for(const ChildAssoc* pi = child->parents; pi; ) {
-		Gate* const parent = pi->parent;
-		const ChildAssoc* next_pi = pi->next_parent;
-		while(next_pi and next_pi->parent == parent)
-		  next_pi = next_pi->next_parent;
-		if(parent->type == tAND and parent->nof_children() > tmax) {
-		  unsigned int nof_common_children = 0;
-		  for(ChildAssoc* pci = parent->children;
-		      pci;
-		      pci = pci->next_child) {
-		    /* The AND may not have removed duplicate inputs yet. */
-		    if(pci->child->temp == 1) {
-		      pci->child->temp = 2;
-		      nof_common_children++;
-		      if(nof_common_children > tmax)
-			break;
-		    }
-		  }
-		  for(const ChildAssoc* pci = parent->children;
-		      pci; pci = pci->next_child)
-		    if(pci->child->temp == 2)
-		      pci->child->temp = 1;
-		  if(nof_common_children > tmax) {
-		    if(parent->determined and parent->value != false) {
-		      for(const ChildAssoc* ci2 = children;
-			  ci2; ci2 = ci2->next_child)
-			ci2->child->temp = 0;
-		      return false;
-		    }
-		    parent->transform_into_constant(bc, false);
-		    parent->add_parents_in_pstack(bc);
-		  }
-		}
-		pi = next_pi;
-	      }
-	    }
-	    for(const ChildAssoc* ci = children; ci; ci = ci->next_child)
-	      ci->child->temp = 0;
-	  }
-	}
+      const bool required = determined and value;
+      const bool bounded = tmax < nof_children();
+      const bool propagate = opts.downward_bcp and required and
+        (tmin > 1 or bounded);
+      const bool check_counts = opts.misc_reductions and bounded and tmin > 0;
+      const bool check_ands = opts.misc_reductions and bounded and required;
+      if(propagate or check_counts or check_ands) {
+        ChildWeights weights = child_weights(children);
+        /* All fixed inputs have already been folded into the bounds. */
+        if(check_counts and !reachable_count(weights, tmin, tmax)) {
+          if(required)
+            return false;
+          transform_into_constant(bc, false);
+          add_parents_in_pstack(bc);
+          return true;
+        }
+        if(propagate and weights.size() < nof_children()) {
+          for(const ChildAssoc* ci = children; ci; ci = ci->next_child) {
+            Gate* const child = ci->child;
+            if(child->determined)
+              continue;
+            const unsigned int weight = weights.at(child);
+            /* Can the interval be reached with all copies false or true? */
+            const bool need_true = nof_children() - weight < tmin;
+            const bool need_false = weight > tmax;
+            if(!need_true and !need_false)
+              continue;
+            if(need_true and need_false)
+              return false;
+            child->determined = true;
+            child->value = need_true;
+            child->add_in_pstack(bc);
+            child->add_parents_in_pstack(bc);
+          }
+          if(in_pstack)
+            return true;
+        }
+        if(check_ands) {
+          /* A true AND forces the full threshold weight of each shared
+           * input, even if that input also occurs repeatedly in the AND. */
+          struct Overlap {
+            const Gate* last = 0;
+            unsigned int count = 0;
+          };
+          std::unordered_map<Gate*, Overlap> overlaps;
+          std::vector<Gate*> impossible;
+          for(const ChildAssoc* ci = children; ci; ci = ci->next_child) {
+            Gate* const child = ci->child;
+            const auto entry = weights.find(child);
+            if(entry == weights.end())
+              continue;
+            const unsigned int weight = entry->second;
+            weights.erase(entry);
+            for(const ChildAssoc* pi = child->parents; pi;
+                pi = pi->next_parent) {
+              Gate* const parent = pi->parent;
+              if(parent->type != tAND)
+                continue;
+              Overlap& overlap = overlaps[parent];
+              if(overlap.last == child or overlap.count > tmax)
+                continue;
+              overlap.last = child;
+              overlap.count += weight;
+              if(overlap.count > tmax) {
+                if(parent->determined and parent->value)
+                  return false;
+                impossible.push_back(parent);
+              }
+            }
+          }
+          /* Folding removes edges from the parent lists traversed above. */
+          for(Gate* parent : impossible) {
+            parent->transform_into_constant(bc, false);
+            parent->add_parents_in_pstack(bc);
+          }
+        }
+      }
       
       if(type != tTHRESHOLD)
 	return true;
@@ -4979,41 +5036,6 @@ Gate::evaluate_from_children(const unsigned int nof_true_children)
 }
 
 
-/* Each undetermined child contributes either all its occurrences or none.
- * Group equal multiplicities so repeated pairs need only one pass. */
-static bool reachable_count(const ChildAssoc* children, unsigned int lower,
-                            unsigned int upper)
-{
-  std::unordered_map<const Gate*, unsigned int> weights;
-  for(const ChildAssoc* ca = children; ca; ca = ca->next_child)
-    if(!ca->child->determined)
-      ++weights[ca->child];
-
-  std::unordered_map<unsigned int, unsigned int> copies;
-  for(const auto& child : weights) {
-    const unsigned int count = ++copies[child.second];
-    if(child.second == 1 and count >= lower)
-      return true;
-  }
-
-  /* For each reachable sum, store the fewest copies of the current
-   * weight needed to make it. Sums from earlier passes need none. */
-  std::vector<unsigned int> used(upper + 1, UINT_MAX);
-  used[0] = 0;
-  for(const auto& group : copies) {
-    const unsigned int weight = group.first;
-    for(unsigned int sum = 0; sum <= upper; ++sum) {
-      if(used[sum] != UINT_MAX)
-        used[sum] = 0;
-      else if(sum >= weight and used[sum - weight] < group.second)
-        used[sum] = used[sum - weight] + 1;
-      if(sum >= lower and used[sum] != UINT_MAX)
-        return true;
-    }
-  }
-  return false;
-}
-
 /*
  * Returns false if the current truth assignment is not consistent
  */
@@ -5123,7 +5145,8 @@ bool Gate::can_take_value(bool candidate) const
       /* Both endpoints remain attainable with repeated operands. */
       if(nof_true >= tmin or nof_true + nof_undet <= tmax)
         return true;
-      return reachable_count(children, tmin - nof_true, tmax - nof_true);
+      return reachable_count(child_weights(children), tmin - nof_true,
+                             tmax - nof_true);
     }
     /* candidate == false */
     if(nof_true >= tmin and nof_children - nof_false <= tmax)
