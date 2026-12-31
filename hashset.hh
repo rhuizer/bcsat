@@ -68,7 +68,7 @@ public:
     bool operator!=(const iterator& it) {return (node != it.node); }
     Type& operator*() {return node->value; }
     iterator& operator++();
-    iterator& operator++(int);
+    iterator operator++(int);
   };
   iterator begin();
   iterator end() {return iterator(this, 0); }
@@ -82,10 +82,12 @@ public:
 
 
 template <class Type, class KeyType, class KeyHash, class KeyComp, class KeyExtract>
-typename HashTable<Type,KeyType,KeyHash,KeyComp,KeyExtract>::iterator&
+typename HashTable<Type,KeyType,KeyHash,KeyComp,KeyExtract>::iterator
 HashTable<Type,KeyType,KeyHash,KeyComp,KeyExtract>::iterator::operator++(int)
 {
-  return ++(*this);
+  iterator previous(*this);
+  ++(*this);
+  return previous;
 }
 
 template <class Type, class KeyType, class KeyHash, class KeyComp, class KeyExtract>
