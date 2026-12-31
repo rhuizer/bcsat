@@ -2389,11 +2389,8 @@ Gate::remove_parity_duplicate_and_g_not_g_children(BC* const bc,
 	  if(child->type == tNOT) child->first_child()->temp = 0;
 	  ChildAssoc* ci2 = children;
 	  for( ; ci2 != ca; ci2 = ci2->next_child) {
-	    Gate* const child2 = ci2->child;
-	    if(child2 == child) {
+	    if(ci2->child == child) {
 	      delete ci2;
-	      if(!child2->has_parents())
-		child2->add_in_pstack(bc);
 	      break;
 	    }
 	  }
@@ -2401,6 +2398,8 @@ Gate::remove_parity_duplicate_and_g_not_g_children(BC* const bc,
 	  ChildAssoc *next_ca = ca->next_child;
 	  delete ca;
 	  ca = next_ca;
+	  if(!child->has_parents())
+	    child->add_in_pstack(bc);
 	  continue;
 	}
       if(remove_g_not_g and child->temp == 2)
