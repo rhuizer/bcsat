@@ -77,10 +77,7 @@ private:
 						    const bool g_not_g);
   bool remove_cardinality_g_not_g(BC *);
 
-  /*
-   * Returns false if the current truth assignment is not consistent
-   * (implying that the circuit is satisfiable)
-   */
+  bool can_take_value(bool candidate) const;
   bool check_consistency();
 
   /* Children must already have their respective heights in temp. */

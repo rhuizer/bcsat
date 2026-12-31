@@ -4783,125 +4783,9 @@ Gate::count_child_info(unsigned int& nof_true,
 bool
 Gate::is_justified()
 {
-  if(!determined)
-    return false;
-
-  unsigned int nof_true, nof_false, nof_undet;
-  count_child_info(nof_true, nof_false, nof_undet);
-  
-  switch(type)
-    {
-    case tFALSE:
-    case tTRUE:
-    case tVAR:
-      return true;
-      
-    case tREF:
-      DEBUG_ASSERT(nof_children() == 1);
-      return value ? nof_true == 1 : nof_false == 1;
-
-    case tNOT:
-      DEBUG_ASSERT(nof_children() == 1);
-      return value ? nof_false == 1 : nof_true == 1;
-
-    case tEQUIV:
-      DEBUG_ASSERT(nof_children() >= 1);
-      if(value == true) {
-	if(nof_children() == 1)
-	  return true;
-	if(nof_true == nof_children())
-	  return true;
-	if(nof_false == nof_children())
-	  return true;
-      } else {
-	if(nof_true > 0 and nof_false > 0)
-	  return true;
-      }
-      return false;
-
-    case tOR:
-      return value ? nof_true > 0 : nof_false == nof_children();
-
-    case tAND:
-      return value ? nof_true == nof_children() : nof_false > 0;
-
-    case tODD:
-      if(value == true) {
-	if(nof_true + nof_false == nof_children() and ((nof_true % 2) == 1))
-	  return true;
-      } else {
-	if(nof_true + nof_false == nof_children() and ((nof_true % 2) == 0))
-	  return true;
-      }
-      return false;
-
-    case tEVEN:
-      if(value == true) {
-	if(nof_true + nof_false == nof_children() and ((nof_true % 2) == 0))
-	  return true;
-      } else {
-	if(nof_true + nof_false == nof_children() and ((nof_true % 2) == 1))
-	  return true;
-      }
-      return false;
-
-    case tITE:
-      {
-	Gate* const if_child = children->child;
-	Gate* const then_child = children->next_child->child;
-	Gate* const else_child = children->next_child->next_child->child;
-	if(value == true) {
-	  if(if_child->determined and if_child->value == true and
-	     then_child->determined and then_child->value == true)
-	    return true;
-	  if(if_child->determined and if_child->value == false and
-	     else_child->determined and else_child->value == true)
-	    return true;
-	  if(then_child->determined and then_child->value == true and
-	     else_child->determined and else_child->value == true)
-	    return true;
-	} else {
-	  if(if_child->determined and if_child->value == true and
-	     then_child->determined and then_child->value == false)
-	    return true;
-	  if(if_child->determined and if_child->value == false and
-	     else_child->determined and else_child->value == false)
-	    return true;
-	  if(then_child->determined and then_child->value == false and
-	     else_child->determined and else_child->value == false)
-	    return true;
-	}
-	return false;
-      }
-      
-    case tTHRESHOLD:
-      if(value == true) {
-	if(tmin <= nof_true and nof_children() - nof_false <= tmax)
-	  return true;
-      } else {
-	if(nof_true > tmax)
-	  return true;
-	if(nof_children() - nof_false < tmin)
-	  return true;
-      }
-      return false;
-      
-    case tATLEAST:
-      if(value == true) {
-	if(nof_true >= tmin)
-	  return true;
-      } else {
-	if(nof_children() - nof_false < tmin)
-	  return true;
-      }
-      return false;
-
-    default:
-      internal_error(text_NI, __FILE__, __LINE__, typeNames[type]);
-    }
-
-  assert(should_not_happen);
-  return false;
+  /* A fixed non-input is justified iff no completion of its children
+   * can produce the opposite value. Repeated edges share one child. */
+  return determined and (type == tVAR or !can_take_value(!value));
 }
 
 
@@ -5127,42 +5011,43 @@ static bool reachable_count(const ChildAssoc* children, unsigned int lower,
  */
 bool Gate::check_consistency()
 {
+  return !determined or can_take_value(value);
+}
+
+bool Gate::can_take_value(bool candidate) const
+{
   unsigned int nof_true, nof_false, nof_undet;
-  
-  if(!determined)
-    return true;
-  
   count_child_info(nof_true, nof_false, nof_undet);
   const unsigned int nof_children = nof_true + nof_false + nof_undet;
 
   switch(type) {
   case tFALSE:
-    return(value == false);
+    return(candidate == false);
   case tTRUE:
-    return(value == true);
+    return(candidate == true);
   case tVAR:
     return true;
   case tNOT:
     DEBUG_ASSERT(nof_children == 1);
     if(nof_true == 1)
-      return(value == false);
+      return(candidate == false);
     if(nof_false == 1)
-      return(value == true);
+      return(candidate == true);
     return true;
   case tREF:
     DEBUG_ASSERT(nof_children == 1);
     if(nof_true == 1)
-      return(value == true);
+      return(candidate == true);
     if(nof_false == 1)
-      return(value == false);
+      return(candidate == false);
     return true;
   case tEQUIV:
-    if(value == true) {
+    if(candidate == true) {
       if(nof_true > 0 and nof_false > 0)
 	return false;
       return true;
     }
-    /* value == false */
+    /* candidate == false */
     if(nof_true == nof_children or nof_false == nof_children)
       return false;
     for(const ChildAssoc* ca = children->next_child; ca; ca = ca->next_child)
@@ -5170,29 +5055,29 @@ bool Gate::check_consistency()
         return true;
     return false;
   case tOR:
-    if(value == false) {
+    if(candidate == false) {
       if(nof_true > 0)
 	return false;
       return true;
     }
-    /* value == true */
+    /* candidate == true */
     if(nof_false == nof_children)
       return false;
     return true;
   case tAND:
-    if(value == true) {
+    if(candidate == true) {
       if(nof_false > 0)
 	return false;
       return true;
     }
-    /* value == false */
+    /* candidate == false */
     if(nof_true == nof_children)
       return false;
     return true;
   case tODD:
   case tEVEN: {
     const bool odd = nof_true % 2 == 1;
-    if(value == (type == tODD ? odd : !odd))
+    if(candidate == (type == tODD ? odd : !odd))
       return true;
     if(nof_undet == 0)
       return false;
@@ -5210,21 +5095,21 @@ bool Gate::check_consistency()
   }
   case tITE: {
     const Gate* const condition = children->child;
-    const auto possible = [this, condition](bool test, const Gate* arm) {
+    const auto possible = [candidate, condition](bool test, const Gate* arm) {
       if(condition->determined and condition->value != test)
         return false;
       if(arm == condition)
-        return value == test;
-      return !arm->determined or arm->value == value;
+        return candidate == test;
+      return !arm->determined or arm->value == candidate;
     };
     return possible(true, children->next_child->child) or
            possible(false, children->next_child->next_child->child);
   }
   case tATLEAST:
-    return value ? nof_children - nof_false >= tmin : nof_true < tmin;
+    return candidate ? nof_children - nof_false >= tmin : nof_true < tmin;
   case tTHRESHOLD:
     assert(tmin <= tmax);
-    if(value == true) {
+    if(candidate == true) {
       if(nof_true > tmax or nof_true + nof_undet < tmin)
         return false;
       /* Both endpoints remain attainable with repeated operands. */
@@ -5232,7 +5117,7 @@ bool Gate::check_consistency()
         return true;
       return reachable_count(children, tmin - nof_true, tmax - nof_true);
     }
-    /* value == false */
+    /* candidate == false */
     if(nof_true >= tmin and nof_children - nof_false <= tmax)
       return false;
     return true;
