@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <map>
@@ -26,6 +28,21 @@ static int number(const string& token)
   return value;
 }
 
+// BC keeps the quotes as part of the identifier and treats backslashes
+// literally. A quoted name can even contain the mapping separator.
+static bool read_name(istream& in, string& name)
+{
+  in >> ws;
+  if(in.peek() != '"')
+    return bool(in >> name);
+  in.get();
+  if(!getline(in, name, '"') or in.eof() or name.empty() or
+     (in.peek() != EOF and !isspace(in.peek())))
+    throw runtime_error("Malformed quoted name");
+  name = '"' + name + '"';
+  return true;
+}
+
 static Formula read_cnf(istream& input, const string& format)
 {
   Formula cnf;
@@ -40,7 +57,7 @@ static Formula read_cnf(istream& input, const string& format)
       continue;
     if(token == "c") {
       string name, arrow, literal, extra;
-      if(!(fields >> name >> arrow) or arrow != "<->")
+      if(!read_name(fields, name) or !(fields >> arrow) or arrow != "<->")
         continue;
       if(!(fields >> literal) or fields >> extra)
         throw runtime_error("Malformed mapping: " + line);
@@ -103,7 +120,7 @@ static void check(const Formula& cnf, const string& inputs,
   if(!expected.empty()) {
     istringstream names(inputs);
     string name;
-    while(names >> name) {
+    while(read_name(names, name)) {
       auto it = cnf.names.find(name);
       if(it == cnf.names.end())
         throw runtime_error("Missing mapping for " + name);

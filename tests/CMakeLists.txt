@@ -36,6 +36,7 @@ endfunction()
 
 # Each row gives input values in the listed order. No rows means UNSAT.
 add_mapping_test(constants "a b unused" 100 101)
+add_mapping_test(quoted [["foo <-> bar" foo]] 00 01 11)
 add_mapping_test(compound "a b c d" 0001 0010 0011 0100 0101 1110)
 add_mapping_test(unsatisfiable "a")
 add_mapping_test(aliases "a b c d e" 00101 00110 00111 11000 11001 11010)
