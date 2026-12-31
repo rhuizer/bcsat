@@ -3015,17 +3015,31 @@ Gate::cnf_normalize(BC* const bc)
 	/* Binary ODDs are OK */
 	return true;
       }
-      Gate* const new_odd = new Gate(tODD);
-      bc->install_gate(new_odd);
-      new_odd->add_in_pstack(bc);
-      Gate* const child1 = children->child;
-      delete children;
-      while(children) {
-	new_odd->add_child(children->child);
-	delete children;
+      /* Split off alternating ends to preserve the binary XOR chain
+       * without copying and reversing the remaining list at every step. */
+      ChildAssoc* left = children;
+      ChildAssoc* right = children;
+      while(right->next_child)
+        right = right->next_child;
+
+      Gate* gate = this;
+      bool front = true;
+      while(left->next_child != right) {
+        ChildAssoc* const edge = front ? left : right;
+        if(front)
+          left = left->next_child;
+        else
+          right = right->prev_child;
+        front = !front;
+
+        Gate* const tail = new Gate(tODD);
+        bc->install_gate(tail);
+        gate->add_child(tail);
+        edge->change_parent(gate);
+        gate = tail;
       }
-      add_child(new_odd);
-      add_child(child1);
+      (front ? right : left)->change_parent(gate);
+      (front ? left : right)->change_parent(gate);
       return true;
     }
 
