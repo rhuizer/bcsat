@@ -52,6 +52,8 @@ class BC
 public:
   BC();
   ~BC();
+  BC(const BC&) = delete;
+  BC& operator=(const BC&) = delete;
 
   /**
    * Read the circuit from the file stream \a fp.
