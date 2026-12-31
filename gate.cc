@@ -3058,52 +3058,30 @@ Gate::cnf_normalize(BC* const bc)
     }
 
   case tEVEN:
-    {
-      DEBUG_ASSERT(nof_children() >= 1);
-      if(nof_children() == 1) {
-	/* EVEN(x) == NOT(x) */
-	type = Gate::tNOT;
-	add_in_pstack(bc);
-	return true;
-      }
-      if(nof_children() == 2) {
-	/* binary EVENs are OK */
-	return true;
-      }
-      Gate* const new_odd = new Gate(tODD);
-      bc->install_gate(new_odd);
-      new_odd->add_in_pstack(bc);
-      while(children) {
-	new_odd->add_child(children->child);
-	delete children;
-      }
-      type = tNOT;
-      add_child(new_odd);
-      add_in_pstack(bc);
-      return true;
-    }
-
   case tODD:
     {
       DEBUG_ASSERT(nof_children() >= 1);
       if(nof_children() == 1) {
-	/* ODD(x) == x */
-	type = Gate::tREF;
-	add_in_pstack(bc);
-	return true;
+        type = type == tEVEN ? tNOT : tREF;
+        add_in_pstack(bc);
+        return true;
       }
-      if(nof_children() == 2) {
-	/* Binary ODDs are OK */
-	return true;
-      }
-      /* Split off alternating ends to preserve the binary XOR chain
-       * without copying and reversing the remaining list at every step. */
+      if(nof_children() == 2)
+        return true;
+
+      /* Build the same XOR chain for both phases so sharing can merge
+       * them and detect conflicting assignments. Only EVEN needs a NOT. */
+      Gate* const root = type == tEVEN ? new Gate(tODD) : this;
+      if(root != this)
+        bc->install_gate(root);
+
+      /* Split off alternating ends without reversing the remaining list. */
       ChildAssoc* left = children;
       ChildAssoc* right = children;
       while(right->next_child)
         right = right->next_child;
 
-      Gate* gate = this;
+      Gate* gate = root;
       bool front = true;
       while(left->next_child != right) {
         ChildAssoc* const edge = front ? left : right;
@@ -3121,6 +3099,11 @@ Gate::cnf_normalize(BC* const bc)
       }
       (front ? right : left)->change_parent(gate);
       (front ? left : right)->change_parent(gate);
+      if(root != this) {
+        type = tNOT;
+        add_child(root);
+        add_in_pstack(bc);
+      }
       return true;
     }
 
