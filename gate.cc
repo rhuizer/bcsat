@@ -1427,63 +1427,48 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
 	    }
 	}
 
-      if(opts.misc_reductions)
-	{
-	  if(type == tODD and nof_children() == 2) {
-	    Gate* child1 = children->child;
-	    Gate* child2 = children->next_child->child;
-	    if(child2->type == tOR and !child2->has_many_parents()) {
-	      bool found = false;
-	      for(ChildAssoc *ca = child2->children; ca; ca = ca->next_child) {
-		if(ca->child == child1) {
-		  found = true;
-		  break;
-		}
-	      }
-	      if(found) {
-		Gate *new_or = new Gate(tOR); bc->install_gate(new_or);
-		for(ChildAssoc *ca = child2->children; ca; ca = ca->next_child)
-		  if(ca->child != child1)
-		    new_or->add_child(ca->child);
-		remove_all_children();
-		if(!child2->parents) child2->add_in_pstack(bc);
-		Gate *new_not = new Gate(tNOT, child1); bc->install_gate(new_not);
-		type = tAND;
-		add_child(new_not);
-		add_child(new_or);
-		add_in_pstack(bc);
-		new_not->add_in_pstack(bc);
-		new_or->add_in_pstack(bc);
-		return true;
-	      }
-	    }
-	    else if(child1->type == tOR and !child1->has_many_parents()) {
-	      bool found = false;
-	      for(ChildAssoc *ca = child1->children; ca; ca = ca->next_child) {
-		if(ca->child == child2) {
-		  found = true;
-		  break;
-		}
-	      }
-	      if(found) {
-		Gate *new_or = new Gate(tOR); bc->install_gate(new_or);
-		for(ChildAssoc *ca = child1->children; ca; ca = ca->next_child)
-		  if(ca->child != child2)
-		    new_or->add_child(ca->child);
-		remove_all_children();
-		if(!child1->parents) child1->add_in_pstack(bc);
-		Gate *new_not = new Gate(tNOT, child2); bc->install_gate(new_not);
-		type = tAND;
-		add_child(new_not);
-		add_child(new_or);
-		add_in_pstack(bc);
-		new_not->add_in_pstack(bc);
-		new_or->add_in_pstack(bc);
-		return true;
-	      }
-	    }
-	  }
-	}
+      if(opts.misc_reductions and type == tODD and nof_children() == 2) {
+        Gate* operand = children->child;
+        Gate* disjunction = children->next_child->child;
+        if(disjunction->type != tOR or disjunction->has_many_parents())
+          std::swap(operand, disjunction);
+        if(disjunction->type == tOR and !disjunction->has_many_parents()) {
+          unsigned int matches = 0;
+          for(const ChildAssoc* ca = disjunction->children; ca;
+              ca = ca->next_child)
+            if(ca->child == operand)
+              matches++;
+
+          /* A forward reference can expose OR(x,...,x) before it has
+           * been simplified. ODD(x,OR(x,...,x)) is always false. */
+          if(matches == disjunction->nof_children()) {
+            if(determined and value)
+              return false;
+            transform_into_constant(bc, false);
+            add_parents_in_pstack(bc);
+            return true;
+          }
+          if(matches) {
+            /* ODD(x,OR(x,y,...)) == AND(!x,OR(y,...)) */
+            Gate* const new_or = new Gate(tOR);
+            bc->install_gate(new_or);
+            for(const ChildAssoc* ca = disjunction->children; ca;
+                ca = ca->next_child)
+              if(ca->child != operand)
+                new_or->add_child(ca->child);
+            remove_all_children();
+            disjunction->add_in_pstack(bc);
+            Gate* const new_not = bc->new_NOT(operand);
+            type = tAND;
+            add_child(new_not);
+            add_child(new_or);
+            add_in_pstack(bc);
+            new_not->add_in_pstack(bc);
+            new_or->add_in_pstack(bc);
+            return true;
+          }
+        }
+      }
 
       if(!(type == tODD or type == tEVEN))
 	return true;
