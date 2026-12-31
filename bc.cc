@@ -1302,10 +1302,11 @@ BC::cnf_normalize()
       if(consistent)
 	consistent = gate->cnf_normalize(this);
     }
-  if(!consistent)
-    return false;
-  
   remove_deleted_gates(nof_removed, nof_gates);
+  if(!consistent) {
+    contradictory = true;
+    return false;
+  }
 
   verbose_print("The circuit has %d gates after CNF normalization\n",
 		nof_gates);
@@ -1347,10 +1348,11 @@ BC::edimacs_normalize()
     if(consistent)
       consistent = gate->edimacs_normalize(this);
   }
-  if(!consistent)
-    return false;
-
   remove_deleted_gates(nof_removed, nof_gates);
+  if(!consistent) {
+    contradictory = true;
+    return false;
+  }
 
   verbose_print("The circuit has %d gates after normalization\n", nof_gates);
 

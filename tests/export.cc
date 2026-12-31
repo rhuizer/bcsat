@@ -5,8 +5,11 @@
 
 int main(int argc, char** argv)
 {
+  if(argc < 2 or argc > 4)
+    return 1;
+  const std::string mode(argv[1]);
   std::unique_ptr<BC> circuit;
-  if(argc == 3 or argc == 4) {
+  if(argc >= 3) {
     circuit.reset(BC::parse_circuit(argv[2]));
     if(!circuit)
       return 1;
@@ -23,6 +26,9 @@ int main(int argc, char** argv)
           consistent = circuit->simplify(opts);
         else if(action == "share")
           consistent = circuit->share();
+        else if(action == "normalize")
+          consistent = mode == "bc" ? circuit->cnf_normalize()
+                                    : circuit->edimacs_normalize();
         else
           return 1;
         if(consistent or !circuit->is_contradictory() or
@@ -33,16 +39,14 @@ int main(int argc, char** argv)
             return 1;
       }
     }
-  } else if(argc == 2) {
+  } else {
     circuit.reset(new BC);
     Gate* const input = circuit->new_VAR();
     if(!circuit->force_true(input) or circuit->force_false(input) or
        !circuit->is_contradictory())
       return 1;
-  } else
-    return 1;
+  }
 
-  const std::string mode(argv[1]);
   if(mode == "check")
     return circuit->check_consistency() ? 1 : 0;
   if(mode == "bc")
