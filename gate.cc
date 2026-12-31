@@ -294,6 +294,12 @@ Gate::get_first_name() const
 void
 Gate::print_name_list(FILE * const fp, const char * const separator) const
 {
+  print_names(fp, separator, false);
+}
+
+void
+Gate::print_names(FILE* fp, const char* separator, bool escape_dot) const
+{
   const char* sep = "";
   for(const Handle *handle = handles; handle; handle = handle->get_next())
     {
@@ -301,8 +307,16 @@ Gate::print_name_list(FILE * const fp, const char * const separator) const
 	{
 	  const char* name = ((NameHandle *)handle)->get_name();
 	  DEBUG_ASSERT(name);
-	  fprintf(fp, "%s%s", sep, name);
-	  sep = separator;	  
+	  fputs(sep, fp);
+	  if(escape_dot) {
+	    for(const char* p = name; *p; ++p) {
+	      if(*p == '"' or *p == '\\')
+		fputc('\\', fp);
+	      fputc(*p, fp);
+	    }
+	  } else
+	    fputs(name, fp);
+	  sep = separator;
 	}
     }
 }

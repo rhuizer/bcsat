@@ -49,6 +49,8 @@ private:
   /** Initialize the fields of the gate. */
   void init();
 
+  void print_names(FILE* fp, const char* separator, bool escape_dot) const;
+
   /**
    * Is the order of the children irrelevant?
    */

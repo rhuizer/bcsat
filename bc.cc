@@ -21,6 +21,7 @@
 #include <climits>
 #include <list>
 #include <queue>
+#include <unordered_set>
 #include <algorithm>
 #include "defs.hh"
 #include "bc.hh"
@@ -962,11 +963,20 @@ BC::to_dot(const char * const filename) const
 void
 BC::to_dot(FILE * const fp) const
 {
+  /* Show parsed constraints without consuming them in this const export. */
+  const std::unordered_set<const Gate*> pending_true(assigned_to_true.begin(),
+                                                      assigned_to_true.end());
+  const std::unordered_set<const Gate*> pending_false(assigned_to_false.begin(),
+                                                       assigned_to_false.end());
   fprintf(fp, "digraph circuit {\n");
   for(const Gate *gate = first_gate; gate; gate = gate->next)
     {
+      const bool forced_true = (gate->determined and gate->value) or
+                               pending_true.count(gate);
+      const bool forced_false = (gate->determined and !gate->value) or
+                                pending_false.count(gate);
       fprintf(fp, "\"%u\" ", gate->index);
-      if(gate->determined)
+      if(forced_true or forced_false)
 	fprintf(fp, "[color=red]");
       /* Label the vertex with type etc */
       fprintf(fp, "[label=\"");      
@@ -995,10 +1005,10 @@ BC::to_dot(FILE * const fp) const
 	fprintf(fp, "ITE");
       }
       else if(gate->type == Gate::tTHRESHOLD) {
-	fprintf(fp, "[%d,%d]", gate->tmin, gate->tmax);
+	fprintf(fp, "[%u,%u]", gate->tmin, gate->tmax);
       }
       else if(gate->type == Gate::tATLEAST) {
-	fprintf(fp, ">=%d", gate->tmin);
+	fprintf(fp, ">=%u", gate->tmin);
       }
       else if(gate->type == Gate::tVAR) {
 	DEBUG_ASSERT(gate->children == 0);
@@ -1019,11 +1029,12 @@ BC::to_dot(FILE * const fp) const
       else {
 	internal_error("%s:%d: NYI %d", __FILE__, __LINE__, gate->type);
       }
-      if(gate->determined) {
-	fprintf(fp, " %s", gate->value?"T":"F");
-      }
+      if(forced_true)
+        fprintf(fp, " T");
+      if(forced_false)
+        fprintf(fp, " F");
       fprintf(fp, "\\n");
-      gate->print_name_list(fp, ",");
+      gate->print_names(fp, ",", true);
       fprintf(fp, "\"];\n");
 
       if(gate->type == Gate::tITE)
