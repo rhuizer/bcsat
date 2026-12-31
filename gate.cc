@@ -1946,31 +1946,43 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
 #endif
 
 
-      const bool required = determined and value;
-      const bool bounded = tmax < nof_children();
-      const bool propagate = opts.downward_bcp and required and
-        (tmin > 1 or bounded);
-      const bool check_counts = opts.misc_reductions and bounded and tmin > 0;
-      const bool check_ands = opts.misc_reductions and bounded and required;
-      if(propagate or check_counts or check_ands) {
+      /* A false [0,u] requires at least u+1 true inputs; a false [l,n]
+       * permits at most l-1. A false interior interval admits both 0 and n. */
+      const unsigned int n = nof_children();
+      unsigned int max_true = n, max_false = n;
+      if(determined and value) {
+        max_true = tmax;
+        max_false = n - tmin;
+      } else if(determined) {
+        if(tmin == 0 and tmax < n)
+          max_false = n - tmax - 1;
+        else if(tmax == n and tmin > 0)
+          max_true = tmin - 1;
+      }
+      const bool bounded = max_true < n or max_false < n;
+      const bool propagate = opts.downward_bcp and bounded;
+      const bool check_counts = opts.misc_reductions and tmin > 0 and tmax < n;
+      const bool check_parents = opts.misc_reductions and bounded;
+      if(propagate or check_counts or check_parents) {
         ChildWeights weights = child_weights(children);
         /* All fixed inputs have already been folded into the bounds. */
         if(check_counts and !reachable_count(weights, tmin, tmax)) {
-          if(required)
+          if(determined and value)
             return false;
           transform_into_constant(bc, false);
           add_parents_in_pstack(bc);
           return true;
         }
-        if(propagate and weights.size() < nof_children()) {
+        if(propagate and
+           (max_true == 0 or max_false == 0 or weights.size() < n)) {
           for(const ChildAssoc* ci = children; ci; ci = ci->next_child) {
             Gate* const child = ci->child;
             if(child->determined)
               continue;
             const unsigned int weight = weights.at(child);
             /* Can the interval be reached with all copies false or true? */
-            const bool need_true = nof_children() - weight < tmin;
-            const bool need_false = weight > tmax;
+            const bool need_true = weight > max_false;
+            const bool need_false = weight > max_true;
             if(!need_true and !need_false)
               continue;
             if(need_true and need_false)
@@ -1983,15 +1995,15 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
           if(in_pstack)
             return true;
         }
-        if(check_ands) {
-          /* A true AND forces the full threshold weight of each shared
-           * input, even if that input also occurs repeatedly in the AND. */
+        if(check_parents) {
+          /* A true AND or false OR forces every shared input. Count its
+           * threshold weight once, regardless of duplicates in the parent. */
           struct Overlap {
             const Gate* last = 0;
             unsigned int count = 0;
           };
           std::unordered_map<Gate*, Overlap> overlaps;
-          std::vector<Gate*> impossible;
+          std::vector<Gate*> forced;
           for(const ChildAssoc* ci = children; ci; ci = ci->next_child) {
             Gate* const child = ci->child;
             const auto entry = weights.find(child);
@@ -2002,23 +2014,27 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
             for(const ChildAssoc* pi = child->parents; pi;
                 pi = pi->next_parent) {
               Gate* const parent = pi->parent;
-              if(parent->type != tAND)
+              if(parent->type != tAND and parent->type != tOR)
+                continue;
+              const bool forced_value = parent->type == tOR;
+              const unsigned int limit = forced_value ? max_false : max_true;
+              if(limit == n)
                 continue;
               Overlap& overlap = overlaps[parent];
-              if(overlap.last == child or overlap.count > tmax)
+              if(overlap.last == child or overlap.count > limit)
                 continue;
               overlap.last = child;
               overlap.count += weight;
-              if(overlap.count > tmax) {
-                if(parent->determined and parent->value)
+              if(overlap.count > limit) {
+                if(parent->determined and parent->value != forced_value)
                   return false;
-                impossible.push_back(parent);
+                forced.push_back(parent);
               }
             }
           }
           /* Folding removes edges from the parent lists traversed above. */
-          for(Gate* parent : impossible) {
-            parent->transform_into_constant(bc, false);
+          for(Gate* parent : forced) {
+            parent->transform_into_constant(bc, parent->type == tOR);
             parent->add_parents_in_pstack(bc);
           }
         }
