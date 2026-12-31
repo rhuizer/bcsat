@@ -1436,6 +1436,7 @@ BC::simplify(const SimplifyOptions& opts)
       pstack = gate->pstack_next;
       gate->pstack_next = 0;
     }
+  remove_deleted_gates();
   return false;
 }
 
