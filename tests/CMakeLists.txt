@@ -119,6 +119,10 @@ add_executable(parity_consistency parity_consistency.cc)
 target_link_libraries(parity_consistency PRIVATE bcsat)
 add_test(NAME consistency.parity COMMAND parity_consistency)
 
+add_executable(operand_consistency operand_consistency.cc)
+target_link_libraries(operand_consistency PRIVATE bcsat)
+add_test(NAME consistency.operands COMMAND operand_consistency)
+
 add_executable(ref_polarity ref_polarity.cc)
 target_link_libraries(ref_polarity PRIVATE bcsat)
 add_test(NAME polarity.ref COMMAND ref_polarity)

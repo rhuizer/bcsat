@@ -16,6 +16,7 @@
 */
 
 #include <climits>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include "defs.hh"
@@ -5130,6 +5131,41 @@ Gate::evaluate_from_children(const unsigned int nof_true_children)
 }
 
 
+/* Each undetermined child contributes either all its occurrences or none.
+ * Group equal multiplicities so repeated pairs need only one pass. */
+static bool reachable_count(const ChildAssoc* children, unsigned int lower,
+                            unsigned int upper)
+{
+  std::unordered_map<const Gate*, unsigned int> weights;
+  for(const ChildAssoc* ca = children; ca; ca = ca->next_child)
+    if(!ca->child->determined)
+      ++weights[ca->child];
+
+  std::unordered_map<unsigned int, unsigned int> copies;
+  for(const auto& child : weights) {
+    const unsigned int count = ++copies[child.second];
+    if(child.second == 1 and count >= lower)
+      return true;
+  }
+
+  /* For each reachable sum, store the fewest copies of the current
+   * weight needed to make it. Sums from earlier passes need none. */
+  std::vector<unsigned int> used(upper + 1, UINT_MAX);
+  used[0] = 0;
+  for(const auto& group : copies) {
+    const unsigned int weight = group.first;
+    for(unsigned int sum = 0; sum <= upper; ++sum) {
+      if(used[sum] != UINT_MAX)
+        used[sum] = 0;
+      else if(sum >= weight and used[sum - weight] < group.second)
+        used[sum] = used[sum - weight] + 1;
+      if(sum >= lower and used[sum] != UINT_MAX)
+        return true;
+    }
+  }
+  return false;
+}
+
 /*
  * Returns false if the current truth assignment is not consistent
  */
@@ -5171,10 +5207,12 @@ bool Gate::check_consistency()
       return true;
     }
     /* value == false */
-    if(nof_children <= 1 or nof_true == nof_children or
-       nof_false == nof_children)
+    if(nof_true == nof_children or nof_false == nof_children)
       return false;
-    return true;
+    for(const ChildAssoc* ca = children->next_child; ca; ca = ca->next_child)
+      if(ca->child != children->child)
+        return true;
+    return false;
   case tOR:
     if(value == false) {
       if(nof_true > 0)
@@ -5215,40 +5253,28 @@ bool Gate::check_consistency()
     return !unpaired.empty();
   }
   case tITE: {
-    Gate *if_child = children->child;
-    Gate *then_child = children->next_child->child;
-    Gate *else_child = children->next_child->next_child->child;
-    if(value == true) {
-      if(if_child->determined and if_child->value == true and
-	 then_child->determined and then_child->value == false)
-	return false;
-      if(if_child->determined and if_child->value == false and
-	 else_child->determined and else_child->value == false)
-	return false;
-      if(then_child->determined and then_child->value == false and
-	 else_child->determined and else_child->value == false)
-	return false;
-    } else {
-      if(if_child->determined and if_child->value == true and
-	 then_child->determined and then_child->value == true)
-	return false;
-      if(if_child->determined and if_child->value == false and
-	 else_child->determined and else_child->value == true)
-	return false;
-      if(then_child->determined and then_child->value == true and
-	 else_child->determined and else_child->value == true)
-	return false;
-    }
-    return true;
+    const Gate* const condition = children->child;
+    const auto possible = [this, condition](bool test, const Gate* arm) {
+      if(condition->determined and condition->value != test)
+        return false;
+      if(arm == condition)
+        return value == test;
+      return !arm->determined or arm->value == value;
+    };
+    return possible(true, children->next_child->child) or
+           possible(false, children->next_child->next_child->child);
   }
   case tATLEAST:
     return value ? nof_children - nof_false >= tmin : nof_true < tmin;
   case tTHRESHOLD:
     assert(tmin <= tmax);
     if(value == true) {
-      if(nof_true > tmax || nof_children - nof_false < tmin)
-	return false;
-      return true;
+      if(nof_true > tmax or nof_true + nof_undet < tmin)
+        return false;
+      /* Both endpoints remain attainable with repeated operands. */
+      if(nof_true >= tmin or nof_true + nof_undet <= tmax)
+        return true;
+      return reachable_count(children, tmin - nof_true, tmax - nof_true);
     }
     /* value == false */
     if(nof_true >= tmin and nof_children - nof_false <= tmax)
