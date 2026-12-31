@@ -171,6 +171,8 @@ Gate::init()
   handles = 0;
   determined = false;
   value = false;
+  mir_pos = false;
+  mir_neg = false;
   temp = 0;
   next = 0;
   in_pstack = false;

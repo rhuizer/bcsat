@@ -139,6 +139,10 @@ add_executable(ref_polarity ref_polarity.cc)
 target_link_libraries(ref_polarity PRIVATE bcsat)
 add_test(NAME polarity.ref COMMAND ref_polarity)
 
+add_executable(polarity_clauses polarity_clauses.cc)
+target_link_libraries(polarity_clauses PRIVATE bcsat)
+add_test(NAME polarity.clauses COMMAND polarity_clauses)
+
 add_test(NAME edimacs.structure
   COMMAND "${CMAKE_COMMAND}"
     "-DEDIMACS2BC=$<TARGET_FILE:edimacs2bc>"
