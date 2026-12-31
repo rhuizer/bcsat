@@ -107,6 +107,10 @@ add_executable(empty_print empty_print.cc)
 target_link_libraries(empty_print PRIVATE bcsat)
 add_test(NAME export.empty.bc COMMAND empty_print)
 
+add_executable(coi_handles coi_handles.cc)
+target_link_libraries(coi_handles PRIVATE bcsat)
+add_test(NAME coi.handles COMMAND coi_handles)
+
 add_executable(downward_bcp downward_bcp.cc)
 target_link_libraries(downward_bcp PRIVATE bcsat)
 add_test(NAME simplify.downward_bcp COMMAND downward_bcp)

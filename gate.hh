@@ -144,7 +144,7 @@ public:
   /** Create a gate with a list of children;
    * \a type should be OR, AND, ODD, EVEN, EQUIV, THRESHOLD or ATLEAST. */
   Gate(const Type t, const std::list<Gate*>* const children);
-  /** Destroy the gate and associations/handles referencing it. */
+  /** Destroy the gate and its associations, detaching remaining handles. */
   ~Gate();
 
   bool share(BC * const bc, GateHash * const ht, Gate ** const cache);

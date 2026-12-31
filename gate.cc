@@ -248,9 +248,9 @@ Gate::~Gate()
   while(parents)
     delete parents;
   parents = 0;
-  /* Free handles */
+  /* The circuit owns registered names, callers own their handles. */
   while(handles)
-    delete handles;
+    handles->change_gate(0);
 }
 
 
