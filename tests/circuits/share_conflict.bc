@@ -1,0 +1,6 @@
+BC1.0
+p := a & b;
+q := b & a;
+x := a | b;
+y := b | a;
+ASSIGN p, ~q, x;

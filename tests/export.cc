@@ -12,17 +12,26 @@ int main(int argc, char** argv)
       return 1;
     if(argc == 4) {
       const std::string action(argv[3]);
-      if(action == "conflict") {
-        const SimplifyOptions opts;
-        if(circuit->simplify(opts) or !circuit->is_contradictory() or
-           circuit->check_consistency() or circuit->simplify(opts))
-          return 1;
-      } else if(action == "mir") {
+      if(action == "mir") {
         circuit->mir();
         if(!circuit->check_consistency())
           return 1;
-      } else
-        return 1;
+      } else {
+        const SimplifyOptions opts;
+        bool consistent;
+        if(action == "conflict")
+          consistent = circuit->simplify(opts);
+        else if(action == "share")
+          consistent = circuit->share();
+        else
+          return 1;
+        if(consistent or !circuit->is_contradictory() or
+           circuit->check_consistency() or circuit->simplify(opts))
+          return 1;
+        for(Gate* gate = circuit->first_gate; gate; gate = gate->next)
+          if(gate->type == Gate::tDELETED or gate->in_pstack)
+            return 1;
+      }
     }
   } else if(argc == 2) {
     circuit.reset(new BC);

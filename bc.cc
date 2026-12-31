@@ -1106,6 +1106,8 @@ bool BC::share()
  conflict_exit:
   delete ht; ht = 0;
   free(cache); cache = 0;
+  contradictory = true;
+  remove_deleted_gates();
   return false;
 }
 
