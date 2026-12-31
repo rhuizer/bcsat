@@ -93,6 +93,16 @@ static void parse_options(const int argc, const char ** argv)
 
 static unsigned int line_num = 1;
 
+static void require_space(const int c)
+{
+  if(!isspace(c)) {
+    fprintf(stderr, "Error at line %u: expected whitespace\n", line_num);
+    exit(1);
+  }
+  if(c == '\n')
+    ++line_num;
+}
+
 static int read_int(FILE * const fp)
 {
   int n = 0;
@@ -125,7 +135,8 @@ static int read_int(FILE * const fp)
       n = n * 10 + digit;
       c = getc(fp);
     }
-  ungetc(c, fp);
+  if(c != EOF)
+    require_space(c);
   return n * sign;
 }
 
@@ -216,11 +227,13 @@ int main(const int argc, const char **argv)
 	{
 	  /* Problem definition line */
 	  char format[7];
+	  require_space(getc(infile));
 	  if(fscanf(infile, "%6s", format) != 1 or strcmp(format, "noncnf"))
 	    {
 	      fprintf(stderr, "Error at line %u\n", line_num);
 	      exit(1);
 	    }
+	  require_space(getc(infile));
 	  nof_vars = read_int(infile);
 	  if(nof_vars <= 0)
 	    {
