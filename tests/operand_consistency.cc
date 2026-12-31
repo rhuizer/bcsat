@@ -29,7 +29,7 @@ static bool check(Gate::Type type, const char* pattern, bool forced,
   else
     gate = circuit.new_CARDINALITY(lower, upper, &children);
   if(!(forced ? circuit.force_true(gate) : circuit.force_false(gate)))
-    return false;
+    return forced and lower > upper and !circuit.check_consistency();
 
   // Compare with all completions of the two independent inputs.
   bool possible = false;
@@ -70,6 +70,7 @@ int main()
       ok &= check(Gate::tEQUIV, pattern, forced);
     for(const char* pattern : {"xFx", "xxT", "xTx", "xxF", "xyx", "xxy"})
       ok &= check(Gate::tITE, pattern, forced);
+    ok &= check(Gate::tTHRESHOLD, "xy", forced, 2, 1);
     for(const char* pattern : {"xx", "xxyy", "xyxyy", "TxxyyF"})
       for(unsigned lo = 0; lo <= 6; ++lo)
         for(unsigned hi = lo; hi <= 6; ++hi)

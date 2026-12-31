@@ -389,6 +389,9 @@ BC::new_CARDINALITY(const unsigned int tmin,
 		    const std::list<Gate*>* const children)
 {
   DEBUG_ASSERT(children->size() >= 1);
+  /* An empty interval cannot contain any count, even with free inputs. */
+  if(tmin > tmax)
+    return new_FALSE();
   Gate* const gate = new Gate(Gate::tTHRESHOLD, children);
   install_gate(gate);
   gate->tmin = tmin;
