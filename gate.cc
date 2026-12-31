@@ -2283,106 +2283,65 @@ Gate::remove_parity_duplicate_children(BC *bc)
 bool
 Gate::remove_cardinality_g_not_g(BC *bc)
 {
-  if(type != tTHRESHOLD)
+  if(type != tTHRESHOLD or !children)
     return true;
 
-  for(ChildAssoc *ca = children; ca; ca = ca->next_child) {
-    ca->child->temp = 0;
-    if(ca->child->type == tNOT)
-      ca->child->children->child->temp = 0;
+  /* A rewrite can expose nested NOTs before they are simplified. */
+  const auto literal = [](Gate* gate) {
+    bool negative = false;
+    while(gate->type == tNOT) {
+      negative = !negative;
+      gate = gate->first_child();
+    }
+    return std::make_pair(gate, negative);
+  };
+
+  /* Index individual occurrences, not just their presence. Collect them
+   * backwards so that each match consumes the earliest remaining !x. */
+  std::unordered_map<Gate*, std::vector<ChildAssoc*>> negatives;
+  ChildAssoc* last = children;
+  while(last->next_child)
+    last = last->next_child;
+  for(ChildAssoc* ca = last; ca; ca = ca->prev_child) {
+    const auto key = literal(ca->child);
+    if(key.second)
+      negatives[key.first].push_back(ca);
   }
 
-  bool exceeded = false;
-  for(ChildAssoc *ca = children; ca; ) {
-    Gate *child = ca->child;
-    if(child->temp == 2) {
-      /* child already seen in negative phase: simplify
-       * [L,U](~x,y,x,z) to [L-1,U-1](y,z) */
-      child->temp = 0;
-      ChildAssoc *ca2 = children;
-      while(ca2 != ca) {
-	Gate * const child2 = ca2->child;
-	if(child2->type == tNOT && child2->children->child == child) {
-	  child2->temp = 0;
-	  delete ca2;
-	  if(!child2->parents)
-	    child2->add_in_pstack(bc);
- 	  break;
-	}
-	ca2 = ca2->next_child;
-      }
-      assert(ca2 != ca);
-      ChildAssoc *next_ca = ca->next_child;
-      delete ca;
-      ca = next_ca;
-      if(tmax == 0) {
-	exceeded = true;
-	break;
-      }
-      tmin = (tmin == 0)?0:tmin - 1;
-      tmax = tmax - 1;
+  for(ChildAssoc* ca = children; ca and !negatives.empty(); ) {
+    const auto key = literal(ca->child);
+    const auto match = negatives.find(key.first);
+    if(key.second or match == negatives.end()) {
+      ca = ca->next_child;
       continue;
     }
-    if(child->temp == 1) {
-      ;
+    if(tmax == 0) {
+      if(determined and value)
+        return false;
+      transform_into_constant(bc, false);
+      add_parents_in_pstack(bc);
+      return true;
     }
-    child->temp = 1;
 
-    if(child->type == tNOT) {
-      Gate *grandchild = child->children->child;
-      if(grandchild->temp == 1) {
-	/* grandchild already seen in positive phase: simplify
-	 * [L,U](x,y,~x,z) to [L-1,U-1](y,z) */
-	child->temp = 0;
-	grandchild->temp = 0;
-	/* Cancelling !x with !!x also removes the mark source for x. */
-	if(grandchild->type == tNOT)
-	  grandchild->first_child()->temp = 0;
-	ChildAssoc *ca2 = children;
-	while(ca2 != ca) {
-	  if(ca2->child == grandchild) {
-	    delete ca2;
-	    break;
-	  }
-	  ca2 = ca2->next_child;
-	}
-	assert(ca2 != ca);
-	ChildAssoc *next_ca = ca->next_child;
-	delete ca;
-	ca = next_ca;
-	if(!child->parents)
-	  child->add_in_pstack(bc);
-	if(tmax == 0) {
-	  exceeded = true;
-	  break;
-	}
-	tmin = (tmin == 0)?0:tmin - 1;
-	tmax = tmax - 1;
-	continue;
-      }
-      grandchild->temp = 2;
-    }
-    ca = ca->next_child;
-    continue;
-  }
+    ChildAssoc* const opposite = match->second.back();
+    match->second.pop_back();
+    if(match->second.empty())
+      negatives.erase(match);
 
-  for(ChildAssoc *ca = children; ca; ca = ca->next_child) {
-    ca->child->temp = 0;
-    if(ca->child->type == tNOT)
-      ca->child->children->child->temp = 0;
-  }
-
-#ifdef DEBUG_EXPENSIVE_CHECKS
-  for(const Gate* g = bc->first_gate; g; g = g->next)
-    assert(g->temp == 0);
-#endif
-
-  /* Folding the gate removes the edges needed to clear the marks. */
-  if(exceeded) {
-    if(determined and value != false)
-      return false;
-    transform_into_constant(bc, false);
-    add_parents_in_pstack(bc);
+    /* Unlink !x before reading the successor: it may be that edge. */
+    Gate* const neg = opposite->child;
+    Gate* const pos = ca->child;
+    delete opposite;
+    ChildAssoc* const next = ca->next_child;
+    delete ca;
+    ca = next;
+    if(!neg->parents)
+      neg->add_in_pstack(bc);
+    if(!pos->parents)
+      pos->add_in_pstack(bc);
+    if(tmin > 0)
+      --tmin;
+    --tmax;
   }
   return true;
 }
