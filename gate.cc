@@ -4523,7 +4523,7 @@ Gate::edimacs_print(FILE* const fp, const bool notless)
       }
     case tEQUIV:
       {
-	DEBUG_ASSERT(count_children() == 2);
+	DEBUG_ASSERT(count_children() >= 2);
 	fprintf(fp, "11 -1 %d ", temp);
 	edimacs_print_children(fp, notless);
 	fprintf(fp, "0\n");
@@ -4827,10 +4827,8 @@ Gate::is_justified()
       return value ? nof_true == 1 : nof_false == 1;
 
     case tNOT:
-      DEBUG_ASSERT(!(nof_true > 0 and value == true));
-      DEBUG_ASSERT(!(nof_false > 0 and value == false));
-      return((value == true and nof_false > 0) or
-	     (value == false and nof_true > 0));
+      DEBUG_ASSERT(nof_children() == 1);
+      return value ? nof_false == 1 : nof_true == 1;
 
     case tEQUIV:
       DEBUG_ASSERT(nof_children() >= 1);
@@ -4848,28 +4846,10 @@ Gate::is_justified()
       return false;
 
     case tOR:
-      if(value == true) {
-	DEBUG_ASSERT(nof_false < nof_children());
-	if(nof_true > 0)
-	  return true;
-      } else {
-	DEBUG_ASSERT(nof_true == 0);
-	if(nof_false == nof_children())
-	  return true;
-      }
-      return false;
-      
+      return value ? nof_true > 0 : nof_false == nof_children();
+
     case tAND:
-      if(value == false) {
-	DEBUG_ASSERT(nof_true < nof_children());
-	if(nof_false > 0)
-	  return true;
-      } else {
-	DEBUG_ASSERT(nof_false == 0);
-	if(nof_true == nof_children())
-	  return true;
-      }
-      return false;
+      return value ? nof_true == nof_children() : nof_false > 0;
 
     case tODD:
       if(value == true) {

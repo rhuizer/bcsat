@@ -131,6 +131,10 @@ add_executable(operand_consistency operand_consistency.cc)
 target_link_libraries(operand_consistency PRIVATE bcsat)
 add_test(NAME consistency.operands COMMAND operand_consistency)
 
+add_executable(justification justification.cc)
+target_link_libraries(justification PRIVATE bcsat)
+add_test(NAME consistency.justification COMMAND justification)
+
 add_executable(ref_polarity ref_polarity.cc)
 target_link_libraries(ref_polarity PRIVATE bcsat)
 add_test(NAME polarity.ref COMMAND ref_polarity)
@@ -150,6 +154,16 @@ add_test(NAME edimacs.atleast_free
     "-DBC2CNF=$<TARGET_FILE:bc2cnf>"
     "-DCHECKER=$<TARGET_FILE:mappings>"
     "-DINPUTS=g1" "-DROWS=0;1"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/roundtrip.cmake")
+
+add_test(NAME edimacs.equiv3
+  COMMAND "${CMAKE_COMMAND}"
+    "-DEXPORT=$<TARGET_FILE:bc2edimacs>"
+    "-DARGS=-nosimplify;${CMAKE_CURRENT_SOURCE_DIR}/circuits/equiv3.bc"
+    "-DEDIMACS2BC=$<TARGET_FILE:edimacs2bc>"
+    "-DBC2CNF=$<TARGET_FILE:bc2cnf>"
+    "-DCHECKER=$<TARGET_FILE:mappings>"
+    "-DINPUTS=g2 g3 g4" "-DROWS=000;111"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/roundtrip.cmake")
 
 # Both a and b map to variable 1, which no gate needs to reference.
