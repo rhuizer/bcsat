@@ -115,6 +115,10 @@ add_executable(downward_bcp downward_bcp.cc)
 target_link_libraries(downward_bcp PRIVATE bcsat)
 add_test(NAME simplify.downward_bcp COMMAND downward_bcp)
 
+add_executable(input_identity input_identity.cc)
+target_link_libraries(input_identity PRIVATE bcsat)
+add_test(NAME simplify.input_identity COMMAND input_identity)
+
 add_executable(unary_equiv unary_equiv.cc)
 target_link_libraries(unary_equiv PRIVATE bcsat)
 add_test(NAME consistency.unary_equiv COMMAND unary_equiv)

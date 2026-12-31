@@ -489,6 +489,8 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
   DEBUG_ASSERT(index < bc->index_to_gate.size());
   DEBUG_ASSERT(bc->index_to_gate[index] == this);
 
+  const bool transform_inputs =
+    bc->may_transform_input_gates and opts.may_transform_input_gates;
 
   if(type == tDELETED)
     return true;
@@ -540,7 +542,7 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
   case tVAR:
     {
       DEBUG_ASSERT(!children);
-      if(determined and opts.may_transform_input_gates)
+      if(determined and transform_inputs)
 	transform_into_constant(bc, value);
       return true;
     }
@@ -1300,7 +1302,7 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
 		add_parents_in_pstack(bc);
 		return true;
 	      }
-	      if(bc->may_transform_input_gates) {
+	      if(transform_inputs) {
 		if(child1->type == tVAR && !bc->depends_on(child2, child1)) {
 		  /* child1 is an input gate and child2 does not depend on it ==>
 		     make child1 equivalent to child2 */
@@ -1356,7 +1358,7 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
 	      Gate *child2 = children->next_child->child;
 	      if(child1 == child2)
 		return false;
-	      if(bc->may_transform_input_gates) {
+	      if(transform_inputs) {
 		if(child1->type == tVAR && !bc->depends_on(child2, child1)) {
 		  transform_into_constant(bc, value);
 		  add_parents_in_pstack(bc);
@@ -1617,7 +1619,7 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
 
       if(opts.inline_equivalences and determined and value == true)
 	{
-	  if(bc->may_transform_input_gates) {
+	  if(transform_inputs) {
 	    Gate *first_input_gate = 0;
 	    bool unified = false;
 	    for(ChildAssoc* ca = children; ca; ca = ca->next_child) {
