@@ -1907,6 +1907,15 @@ Gate::simplify(BC* const bc, const SimplifyOptions& opts)
 
       if(opts.misc_reductions)
 	{
+	  /* Repeated inputs can leave gaps between the minimum and
+	   * maximum counts, even after all fixed inputs are folded. */
+	  if(tmin > 0 and tmax < nof_children() and !can_take_value(true)) {
+	    if(determined and value)
+	      return false;
+	    transform_into_constant(bc, false);
+	    add_parents_in_pstack(bc);
+	    return true;
+	  }
 	  if(determined and value == true) {
 #ifdef DEBUG_EXPENSIVE_CHECKS
 	    for(Gate* g = bc->first_gate; g; g = g->next)
